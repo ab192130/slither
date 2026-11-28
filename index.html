@@ -400,6 +400,16 @@
                   </label>
                 </span>
               </div>
+              <div class="settings-row" data-setting-row data-setting-key="impact">
+                <span class="settings-row-label" data-i18n="impact">Təsir Effektləri</span>
+                <span class="settings-row-control">
+                  <span class="value-chip" id="settings-impact-val">ON</span>
+                  <label class="switch">
+                    <input id="toggle-impact" type="checkbox" checked>
+                    <span class="slider"></span>
+                  </label>
+                </span>
+              </div>
 
               <div class="settings-section-label">VISUAL</div>
               <div class="settings-row" data-setting-row data-setting-key="theme">
@@ -459,6 +469,28 @@
     <div>
       <div id="ach-title" style="font-size: 11px; font-weight: 600; color: #fff;"></div>
       <div id="ach-desc" style="font-size: 10px; color: var(--text-tertiary);"></div>
+    </div>
+  </div>
+
+  <!-- Live Game-Feel Tuner (press [T]) -->
+  <div id="tuning-panel" class="hidden">
+    <div class="tune-head">
+      <span>GAME FEEL · TUNER</span>
+      <button id="tune-close" type="button">✕</button>
+    </div>
+    <div class="tune-rows">
+      <div class="tune-row"><label>Trauma</label><input id="tune-trauma" type="range" min="0" max="2" step="0.05" value="1"><span id="val-trauma">1.00</span></div>
+      <div class="tune-row"><label>Decay</label><input id="tune-decay" type="range" min="0.3" max="2.5" step="0.05" value="1"><span id="val-decay">1.00</span></div>
+      <div class="tune-row"><label>Impulse</label><input id="tune-impulse" type="range" min="0" max="2" step="0.05" value="1"><span id="val-impulse">1.00</span></div>
+      <div class="tune-row"><label>Zoom</label><input id="tune-zoom" type="range" min="0" max="2" step="0.05" value="1"><span id="val-zoom">1.00</span></div>
+      <div class="tune-row"><label>Hit-stop</label><input id="tune-hitStop" type="range" min="0" max="2.5" step="0.05" value="1"><span id="val-hitStop">1.00</span></div>
+      <div class="tune-row"><label>Slow-mo</label><input id="tune-slowMo" type="range" min="0" max="2" step="0.05" value="1"><span id="val-slowMo">1.00</span></div>
+      <div class="tune-row"><label>Post FX</label><input id="tune-post" type="range" min="0" max="1.5" step="0.05" value="1"><span id="val-post">1.00</span></div>
+      <div class="tune-row"><label>Flash</label><input id="tune-flash" type="range" min="0" max="1.5" step="0.05" value="1"><span id="val-flash">1.00</span></div>
+    </div>
+    <div class="tune-foot">
+      <span>[T] BAĞLA</span>
+      <button id="tune-reset" type="button">RESET</button>
     </div>
   </div>
 

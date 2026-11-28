@@ -49,5 +49,31 @@ Sekmeler yoxdur — bütün parametrlər `AUDIO / VISUAL / SYSTEM` bölüm başl
 
 ---
 
+## ✦ Təsir (Game Feel) Sistemi
+
+Hər təmasın çəkisi var — kamera, vaxt, səs və cihaz birlikdə reaksiya verir:
+
+- **Telegraphing**: divara, monolitə və ya öz gövdənə dəymədən 1–3 addım əvvəl hədəf çərçivəsi yanır; divarda isə **bütün kənar yox, ilanın yaxın olduğu hissə** (başın proyeksiyası ətrafında ~4 xanalıq radial parıltı + qısa isti seqment) işıqlanır. İntensivlik sub-xana dəqiqliyi ilə hamar artır. Dönüb təhlükədən qaçdıqda indikator bir kadrda silinmir — ~400 ms-də sönür, sönük boz rəngə keçir, arxasında kesikli bir "bağ" qalır və boz reticle-ın özü dönüşün işə yaradığını bildirir — **yazı yoxdur**. Near-miss səsi qəsdən pickup/achievement tonlarının əksidir: qalxan chime yox, **enən filtrli noise + yumşaq exhale** — "nəfəs alma", "mükafat" deyil. Həm səsin gücü, həm də haptikanın müddəti/gücü **təhlükənin nə qədər yaxın olduğuna görə** dəyişir: uzaqdan qaçış demək olar ki, eşidilməz və hiss olunmaz, son xanadan qaçış isə tam gücdə — beləcə uzun sessiyada yormur.
+- **İstiqamətli kamera zərbəsi**: zərbə haradan gəldisə, kamera o tərəfə itələnir (divara dəyəndə əks istiqamətə).
+- **Hit-stop və yavaşlama**: ölümdə sandbox ~90 ms demək olar ki, donar; nadir zərrələrdə qısa time-dilation olur.
+- **Zoom punch + flash + vignette**: güclü təmasda kadr bir az "çəkilir", ekran işıqlanır, kənarlar rənglənir (ölüm səbəbinə görə qırmızı/mavi).
+- **Post-processing**: ağır zərbədə qısa chromatic aberration və radial ghost (Canvas 2D üzərində iki offscreen keçid).
+- **Yorğunluq qoruyucusu**: eyni tip zərbə qısa müddətdə təkrarlansa intensivliyi 45%-ə düşür — kombo zamanı kamera "titrək maşına" çevrilmir.
+- **Səbəbə görə ölüm səsi**: divar = 808 kick, gövdə = boğuq thud, monolit = metal rezonans, vaxt = soyuq enən ton.
+- **Kombo ilə böyüyən intensivlik**: zəncir uzandıqca hər yeyişin mikro-zərbəsi və ambient-ə oktav üstü ritmik qat artır.
+- **Səs qatmanları**: chime/riser üzərinə qısa sub-transient və ambient ducking əlavə olunur.
+- **Pitch variasiyası**: təkrarlanan səslər random deyil, deterministik olaraq dəyişir — menu click-ləri 5 pilləli "tik-tak" döngüsündə, powerup/turbo 3 variantlı, yemək chime-ı kombo ilə pentatonik pillətlə yüksəlir (maks combo-da iki yuxarı nota arasında parıldayır), near-miss isə yaxınlıqca daha dərin, uzaqca daha yüngül ton verir.
+- **Haptika**: mobil titrəmə və gamepad rumble (mövcud olduqda).
+- **Obyekt poolingu**: zərrə, dalğa və yazı obyektləri təkrar istifadə olunur — uzun sessiyada GC mikro-stopları yoxdur.
+- **Accessibility**: `prefers-reduced-motion` effektləri 30%-ə endirir; `TƏNZİMLƏMƏLƏR → TƏSİR EFFEKTLƏRİ` ilə tam söndürmək olar (localStorage-də saxlanır).
+
+### Canlı tuner
+
+Oyun əsnasında **`[T]`** basaraq GAME FEEL panelini açın: trauma, decay, impulse, zoom, hit-stop, slow-mo, post FX və flash dəyərlərini canlı dəyişib playtest edin. `RESET` defoltlara qaytarır, dəyərlər localStorage-də saxlanır.
+
+Texniki: trayma **kadr başına yox, saniyə başına** azalır (60/120/144 Hz eyni hissi verir), jitter təsadüfi random yerinə çoxlu sinüs dalğaları ilə hamar və təkrarsızdır.
+
+---
+
 ## 🌐 Brauzerdə İşə Salmaq
 Aktiv server: **[http://localhost:8000/](http://localhost:8000/)**

@@ -32,6 +32,7 @@ const I18N = {
     achievements: "Nailiyyətlər",
     sound: "Taktil Səslər",
     music: "Generativ Ambient",
+    impact: "Təsir Effektləri",
     paused: "FASİLƏ",
     gameOver: "SESSİYA BİTDİ",
     newRecord: "YENİ ŞƏXSİ REKORD",
@@ -133,6 +134,7 @@ const I18N = {
     achievements: "Achievements",
     sound: "Tactile Audio",
     music: "Generative Ambient",
+    impact: "Impact Feedback",
     paused: "PAUSED",
     gameOver: "SESSION CONCLUDED",
     newRecord: "NEW PERSONAL BEST",
@@ -273,6 +275,13 @@ const THEMES = {
   }
 };
 
+// Live game-feel tunables — adjustable with [T] during play, persisted locally.
+const TUNING_DEFAULTS = {
+  trauma: 1, decay: 1, impulse: 1, zoom: 1,
+  hitStop: 1, slowMo: 1, post: 1, flash: 1
+};
+const FX_SCALE = 0.5; // post-FX buffers run at half resolution for high-DPI performance
+
 class CyberSnakeGame {
   constructor() {
     this.canvas = document.getElementById('game-canvas');
@@ -345,6 +354,27 @@ class CyberSnakeGame {
     this.activePowerups = { speed: 0, freeze: 0, magnet: 0, ghost: 0 };
     this.unlockedAchievements = new Set();
 
+    // Impact / game-feel state
+    this.impactEnabled = true;
+    this.reducedMotion = false;
+    this.hitStop = 0;
+    this.slowMo = 0;
+    this.impactCooldowns = {};
+    this.tuning = { ...TUNING_DEFAULTS };
+
+    // Imminent-collision telegraph: raw target + perceptually damped view.
+    this.danger = { level: 0, kind: null, cell: null, side: null };
+    this.dangerView = { level: 0, kind: null, cell: null, side: null, nearMiss: false, nearMissSeverity: 0 };
+    this.prevDangerLevel = 0;
+    this.dangerSfxCooldown = 0;
+    this.nearMissCooldown = 0;
+
+    // Post-processing scratch canvases (chromatic split + radial ghost)
+    this.postCanvas = null;
+    this.postCtx = null;
+    this.blurCanvas = null;
+    this.blurCtx = null;
+
     // Video Game Menu Console Navigation
     this.menuIndex = 0;
     this.pauseMenuIndex = 0;
@@ -357,7 +387,7 @@ class CyberSnakeGame {
     this.codexIndex = 0;
     this.achievementIndex = 0;
     this.settingsRowIndex = 0;
-    this.settingsKeys = ['sfx', 'music', 'theme', 'lang', 'fullscreen'];
+    this.settingsKeys = ['sfx', 'music', 'impact', 'theme', 'lang', 'fullscreen'];
     this.gameOverMenuIndex = 0;
     this.codexEntities = [
       { key: 'entity_core', type: 'core', tag: 'CORE' },
@@ -377,7 +407,9 @@ class CyberSnakeGame {
 
   init() {
     this.loadStorage();
+    this.initMotionPreference();
     this.resizeCanvas();
+    this.initPostFx();
     this.bindEvents();
     this.updateLanguageUI();
     this.applyTheme(this.themeKey);
@@ -402,6 +434,17 @@ class CyberSnakeGame {
       if (savedAchs) {
         JSON.parse(savedAchs).forEach(id => this.unlockedAchievements.add(id));
       }
+
+      const savedImpact = localStorage.getItem('slither_impact');
+      if (savedImpact !== null) this.impactEnabled = savedImpact === '1';
+
+      const savedTune = localStorage.getItem('slither_tune');
+      if (savedTune) {
+        const parsed = JSON.parse(savedTune);
+        for (const k of Object.keys(TUNING_DEFAULTS)) {
+          if (typeof parsed[k] === 'number' && isFinite(parsed[k])) this.tuning[k] = parsed[k];
+        }
+      }
     } catch (e) {}
   }
 
@@ -411,6 +454,8 @@ class CyberSnakeGame {
       localStorage.setItem('slither_theme', this.themeKey);
       localStorage.setItem('slither_lang', this.lang);
       localStorage.setItem('slither_ach', JSON.stringify([...this.unlockedAchievements]));
+      localStorage.setItem('slither_impact', this.impactEnabled ? '1' : '0');
+      localStorage.setItem('slither_tune', JSON.stringify(this.tuning));
     } catch (e) {}
   }
 
@@ -442,6 +487,488 @@ class CyberSnakeGame {
     document.documentElement.style.setProperty('--accent', this.theme.accent);
     document.documentElement.style.setProperty('--primary', this.theme.primary);
     this.saveStorage();
+  }
+
+  // --- IMPACT / GAME FEEL ---
+
+  initMotionPreference() {
+    const mql = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.reducedMotion = !!(mql && mql.matches);
+    this.updateMotionScale();
+    if (mql && mql.addEventListener) {
+      mql.addEventListener('change', (e) => {
+        this.reducedMotion = e.matches;
+        this.updateMotionScale();
+      });
+    }
+  }
+
+  updateMotionScale() {
+    this.particles.setMotionScale(this.impactEnabled ? (this.reducedMotion ? 0.3 : 1) : 0);
+  }
+
+  setImpactEnabled(val) {
+    this.impactEnabled = !!val;
+    if (!this.impactEnabled) {
+      this.hitStop = 0;
+      this.slowMo = 0;
+    }
+    this.updateMotionScale();
+    this.saveStorage();
+    this.updateSettingsUI();
+  }
+
+  // Repeated hits inside this window lose intensity — prevents shake fatigue.
+  impactFatigue(type) {
+    const window = {
+      core: 0.18, solar: 0.6, powerup: 0.5, turbo: 0.5,
+      achievement: 0.45, spawn: 0.6, death: 0.4
+    }[type] || 0.3;
+    const f = (this.impactCooldowns[type] || 0) > 0 ? 0.45 : 1;
+    this.impactCooldowns[type] = window;
+    return f;
+  }
+
+  // One place for every tactile reaction: camera, flash, time, post and haptics.
+  applyImpact(type, x = 0, y = 0, dir = null, reason = '') {
+    if (!this.impactEnabled) return;
+    const P = this.particles;
+    const T = this.tuning;
+    const F = this.impactFatigue(type);
+    const A = T.trauma * F, D = T.decay, I = T.impulse * F;
+    const Z = T.zoom * F, L = T.flash * F, X = T.post * F;
+    const dx = dir ? dir.x : 0;
+    const dy = dir ? dir.y : 0;
+
+    switch (type) {
+      case 'core': {
+        // Scales gently with combo so a chain feels like it is accelerating.
+        const k = 0.028 + Math.min(this.combo, 5) * 0.007;
+        P.addTrauma(k * A, 5.5 * D);
+        P.addImpulse(dx, dy, 0.6 * I);
+        P.punchZoom(0.002 * Z);
+        break;
+      }
+      case 'solar':
+        P.addTrauma(0.22 * A, 3.4 * D);
+        P.addImpulse(dx, dy, 2.6 * I);
+        P.punchZoom(0.013 * Z);
+        P.addFlash('#f59e0b', 0.14 * L, 13);
+        P.addPostFx(0.5 * X, 0.4 * X);
+        this.slowMo = Math.max(this.slowMo, 0.1 * T.slowMo * F);
+        break;
+      case 'powerup': {
+        const color = reason === 'flux' ? '#38bdf8'
+          : reason === 'magnet' ? '#a855f7'
+          : reason === 'ghost' ? 'rgba(255,255,255,0.9)' : this.theme.accent;
+        P.addTrauma(0.18 * A, 3.6 * D);
+        P.addImpulse(dx, dy, 2.0 * I);
+        P.punchZoom(0.009 * Z);
+        P.addFlash(color, 0.11 * L, 13);
+        P.addPostFx(0.35 * X, 0.3 * X);
+        break;
+      }
+      case 'turbo':
+        P.addTrauma(0.09 * A, 5.0 * D);
+        P.addImpulse(dx, dy, 1.8 * I);
+        P.punchZoom(0.006 * Z);
+        P.addPostFx(0.22 * X, 0.2 * X);
+        break;
+      case 'achievement':
+        P.addTrauma(0.07 * A, 5.0 * D);
+        P.addFlash(this.theme.accent, 0.07 * L, 15);
+        break;
+      case 'spawn':
+        P.addTrauma(0.18 * A, 3.2 * D);
+        P.punchZoom(0.022 * Z);
+        P.addFlash(this.theme.primary, 0.18 * L, 12);
+        P.addPostFx(0.3 * X, 0.25 * X);
+        break;
+      case 'death': {
+        const isTime = reason === 'time';
+        const rgb = isTime ? '56, 189, 248' : '239, 68, 68';
+        P.addTrauma(0.9 * A, 1.9 * D);
+        // Camera kicks back against the direction of travel — you feel the wall.
+        P.addImpulse(-dx, -dy, (isTime ? 3 : 9) * I);
+        P.punchZoom(0.055 * Z);
+        P.addFlash(isTime ? '#38bdf8' : '#ef4444', 0.34 * L, 9);
+        P.addVignette(rgb, 0.55 * L, 1.9);
+        P.addPostFx(1.0 * X, 1.0 * X);
+        this.hitStop = 0.09 * T.hitStop * F;
+        break;
+      }
+    }
+
+    if (type === 'solar' || type === 'powerup' || type === 'death' || type === 'spawn') {
+      window.soundEngine.duckAmbient(type === 'death' ? 0.7 : 0.4, type === 'death' ? 0.35 : 0.18);
+    }
+
+    this.pulseHaptics(type, F);
+  }
+
+  // Device feedback: mobile vibration + gamepad rumble when available.
+  pulseHaptics(type, fatigue = 1, severity = 1) {
+    const base = {
+      core: 8, solar: 22, powerup: 16, turbo: 10,
+      achievement: 12, spawn: 16, death: 70, nearMiss: 14
+    }[type] || 10;
+    const scale = (0.5 + 0.5 * fatigue) * (type === 'nearMiss' ? (0.3 + 0.7 * severity) : 1);
+    const ms = Math.max(4, Math.round(base * scale));
+    const mag = Math.min(1, ms / 70);
+
+    try {
+      if (navigator.vibrate) navigator.vibrate(ms);
+    } catch (e) {}
+
+    try {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (const pad of pads) {
+        if (!pad) continue;
+        const actuator = pad.vibrationActuator || (pad.hapticActuators && pad.hapticActuators[0]);
+        if (!actuator) continue;
+        if (actuator.playEffect) {
+          actuator.playEffect('dual-rumble', {
+            duration: ms, strongMagnitude: mag, weakMagnitude: mag * 0.55
+          });
+        } else if (actuator.pulse) {
+          actuator.pulse(mag, ms);
+        }
+      }
+    } catch (e) {}
+  }
+
+  getCurrentInterval() {
+    let v = this.baseStepInterval;
+    if (this.isBoosting) v *= 0.54;
+    if (this.activePowerups.speed > 0) v *= 0.68;
+    if (this.activePowerups.freeze > 0) v *= 1.6;
+    return v;
+  }
+
+  // --- IMMINENT COLLISION TELEGRAPH ---
+
+  updateDangerTelegraph(dt) {
+    this.dangerSfxCooldown = Math.max(0, this.dangerSfxCooldown - dt);
+    this.nearMissCooldown = Math.max(0, this.nearMissCooldown - dt);
+
+    if (this.state !== 'PLAYING' || !this.snake.length || this.activePowerups.ghost > 0) {
+      this.danger = { level: 0, kind: null, cell: null, side: null };
+      this.prevDangerLevel = 0;
+      this.updateDangerView(dt);
+      return;
+    }
+
+    const d = this.dir;
+    const head = this.snake[0];
+    // Sub-cell progress makes the warning grow smoothly instead of stepping.
+    const progress = Math.max(0, Math.min(1, this.accumulatedTime / this.getCurrentInterval()));
+    const levelFor = (s) => Math.max(0, Math.min(1, 1.12 - 0.34 * (s - progress)));
+    let found = null;
+
+    for (let s = 1; s <= 3 && !found; s++) {
+      let x = head.x + d.x * s;
+      let y = head.y + d.y * s;
+
+      if (this.mode === 'portal') {
+        if (x < 0) x = this.gridWidth - 1;
+        else if (x >= this.gridWidth) x = 0;
+        if (y < 0) y = this.gridHeight - 1;
+        else if (y >= this.gridHeight) y = 0;
+      } else if (x < 0 || x >= this.gridWidth || y < 0 || y >= this.gridHeight) {
+        const side = x < 0 ? 'left' : x >= this.gridWidth ? 'right' : y < 0 ? 'top' : 'bottom';
+        found = { level: levelFor(s), kind: 'wall', cell: { x, y }, side };
+        break;
+      }
+
+      for (let h of this.hazards) {
+        if (h.x === x && h.y === y) {
+          found = { level: levelFor(s), kind: 'hazard', cell: { x, y }, side: null };
+          break;
+        }
+      }
+      if (found) break;
+
+      // The last `s` tail cells vacate as the snake advances, so ignore them.
+      const limit = Math.max(0, this.snake.length - s);
+      for (let i = 0; i < limit; i++) {
+        if (this.snake[i].x === x && this.snake[i].y === y) {
+          found = { level: levelFor(s), kind: 'self', cell: { x, y }, side: null };
+          break;
+        }
+      }
+    }
+
+    this.danger = found || { level: 0, kind: null, cell: null, side: null };
+
+    // Rising edge → one warning. Falling from a serious threat → near miss.
+    if (found && this.danger.level > 0 && this.prevDangerLevel <= 0 && this.dangerSfxCooldown <= 0) {
+      window.soundEngine.playWarning();
+      this.particles.addTrauma(0.025 * this.tuning.trauma, 6 * this.tuning.decay);
+      this.dangerSfxCooldown = 0.7;
+    }
+    if (this.prevDangerLevel >= 0.4 && this.danger.level <= 0.01 && this.nearMissCooldown <= 0) {
+      // prevDangerLevel encodes how close the threat was: ~1 = last cell, ~0.4 = 2–3 cells.
+      this.triggerNearMiss(this.prevDangerLevel);
+      this.nearMissCooldown = 0.9;
+    }
+    this.prevDangerLevel = this.danger.level;
+    this.updateDangerView(dt);
+  }
+
+  // Fast attack / slow release: turning away leaves a readable afterglow.
+  updateDangerView(dt) {
+    const v = this.dangerView;
+    const target = this.danger.level;
+    if (target > 0.01) {
+      v.kind = this.danger.kind;
+      v.cell = this.danger.cell;
+      v.side = this.danger.side;
+      v.nearMiss = false;
+    }
+    const rate = target > v.level ? 18 : 4.5; // ~400 ms readable release
+    v.level += (target - v.level) * (1 - Math.exp(-rate * dt));
+    if (Math.abs(v.level - target) < 0.003) v.level = target;
+    if (v.level <= 0.01 && target <= 0.01) {
+      v.kind = null;
+      v.cell = null;
+      v.side = null;
+    }
+  }
+
+  triggerNearMiss(severity = 0.6) {
+    // Closer call = louder whoosh, longer rumble, brighter afterglow.
+    // No text: the fading gray reticle IS the message.
+    const s = Math.max(0.12, Math.min(1, severity));
+    this.dangerView.nearMiss = true;
+    this.dangerView.nearMissSeverity = s;
+    window.soundEngine.playNearMiss(s);
+    this.particles.addFlash('#a1a1aa', 0.035 * s, 11);
+    this.pulseHaptics('nearMiss', 1, s);
+  }
+
+  drawDanger(ctx, w, h) {
+    const g = this.dangerView;
+    if (!g || g.level <= 0.012) return;
+    const cool = !!g.nearMiss;
+    // Desaturated zinc: threat is legible without shouting; a miss is dimmer still.
+    const rgb = cool ? '113, 113, 122' : '161, 161, 170';
+    const inner = cool ? '161, 161, 170' : '244, 244, 245';
+    const sev = cool ? (g.nearMissSeverity || 0.6) : 1;
+    const dim = cool ? (0.5 + 0.3 * sev) : 1;
+    const now = performance.now() * 0.006;
+    const pulse = 0.5 + 0.5 * Math.sin(now * 2.4);
+    const a = g.level * (0.22 + 0.16 * pulse) * dim;
+
+    ctx.save();
+    if (g.kind === 'wall') {
+      // Localized glow centered on the wall segment nearest the head — not the whole edge.
+      const c = this.cellSize;
+      const head = this.snake.length ? this.snake[0] : null;
+      const hx = head ? (head.x + 0.5) * c : w / 2;
+      const hy = head ? (head.y + 0.5) * c : h / 2;
+      let ex = w / 2, ey = h / 2, offset = 2, vertical = true;
+      if (g.side === 'left') { ex = 0; ey = hy; }
+      else if (g.side === 'right') { ex = w; ey = hy; offset = -2; }
+      else if (g.side === 'top') { ex = hx; ey = 0; vertical = false; }
+      else { ex = hx; ey = h; offset = -2; vertical = false; }
+
+      const reach = Math.min(c * 4.5, Math.min(w, h) * 0.24);
+      const glow = ctx.createRadialGradient(ex, ey, 0, ex, ey, reach);
+      glow.addColorStop(0, `rgba(${rgb}, ${a})`);
+      glow.addColorStop(0.5, `rgba(${rgb}, ${a * 0.4})`);
+      glow.addColorStop(1, `rgba(${rgb}, 0)`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(ex, ey, reach, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hot segment on the wall itself makes the threatened stretch unambiguous.
+      const half = reach * 0.5;
+      ctx.strokeStyle = `rgba(${rgb}, ${Math.min(1, a * 1.5)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (vertical) {
+        ctx.moveTo(ex + offset, Math.max(0, ey - half));
+        ctx.lineTo(ex + offset, Math.min(h, ey + half));
+      } else {
+        ctx.moveTo(Math.max(0, ex - half), ey + offset);
+        ctx.lineTo(Math.min(w, ex + half), ey + offset);
+      }
+      ctx.stroke();
+    } else if (g.cell) {
+      const c = this.cellSize;
+      const px = g.cell.x * c;
+      const py = g.cell.y * c;
+
+      // After turning away, a fading dashed tether shows what was avoided.
+      if (cool && this.snake.length) {
+        const head = this.snake[0];
+        ctx.strokeStyle = `rgba(${rgb}, ${a * 0.55})`;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 5]);
+        ctx.beginPath();
+        ctx.moveTo((head.x + 0.5) * c, (head.y + 0.5) * c);
+        ctx.lineTo(px + c * 0.5, py + c * 0.5);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.shadowColor = `rgba(${rgb}, 0.55)`;
+      ctx.shadowBlur = 10 * g.level;
+      ctx.strokeStyle = `rgba(${rgb}, ${Math.min(1, a * 1.6)})`;
+      ctx.lineWidth = 1.2 + g.level * 1.2;
+      ctx.strokeRect(px + 2, py + 2, c - 4, c - 4);
+
+      // Contracting reticle — closer to the hit, tighter the frame.
+      const inset = c * (0.08 + 0.22 * (1 - g.level));
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = `rgba(${inner}, ${a * 0.9})`;
+      ctx.strokeRect(px + inset, py + inset, c - inset * 2, c - inset * 2);
+    }
+    ctx.restore();
+  }
+
+  syncComboIntensity() {
+    if (this.combo <= 1) window.soundEngine.resetEatVariation();
+    window.soundEngine.setComboIntensity((this.combo - 1) / 4);
+  }
+
+  syncComboIntensityToZero() {
+    this.combo = 1;
+    this.syncComboIntensity();
+  }
+
+  // --- POST-PROCESSING (canvas 2D approximation) ---
+
+  initPostFx() {
+    const make = () => {
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round((this.canvas.width || 1) * FX_SCALE));
+      c.height = Math.max(1, Math.round((this.canvas.height || 1) * FX_SCALE));
+      return { c, ctx: c.getContext('2d', { alpha: false }) };
+    };
+    const a = make();
+    const b = make();
+    this.postCanvas = a.c;
+    this.postCtx = a.ctx;
+    this.blurCanvas = b.c;
+    this.blurCtx = b.ctx;
+  }
+
+  applyPostFx(ctx, w, h) {
+    const chroma = this.particles.chroma;
+    const radial = this.particles.radial;
+    if (chroma < 0.002 && radial < 0.002) return;
+    if (!this.postCtx || !this.blurCtx) return;
+
+    const fw = Math.max(1, Math.round(w * FX_SCALE));
+    const fh = Math.max(1, Math.round(h * FX_SCALE));
+    if (this.postCanvas.width !== fw || this.postCanvas.height !== fh) {
+      this.postCanvas.width = fw; this.postCanvas.height = fh;
+      this.blurCanvas.width = fw; this.blurCanvas.height = fh;
+    }
+    const snap = this.postCtx;
+    const work = this.blurCtx;
+    const src = this.canvas;
+
+    // Radial ghost: a few slightly scaled copies smeared outward from center.
+    if (radial > 0.002) {
+      work.globalCompositeOperation = 'source-over';
+      work.globalAlpha = 1;
+      work.clearRect(0, 0, fw, fh);
+      for (let i = 1; i <= 3; i++) {
+        const s = 1 + i * 0.009 * radial;
+        work.globalAlpha = 0.32;
+        work.drawImage(src, 0, 0, w, h, (fw - fw * s) / 2, (fh - fh * s) / 2, fw * s, fh * s);
+      }
+      work.globalAlpha = 1;
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.3, radial * 0.22);
+      ctx.drawImage(this.blurCanvas, 0, 0, fw, fh, 0, 0, w, h);
+      ctx.restore();
+    }
+
+    // Chromatic split: isolate R and cyan channels, offset them, recombine.
+    if (chroma > 0.002) {
+      const shift = 8 * chroma * FX_SCALE;
+      work.globalCompositeOperation = 'source-over';
+      work.globalAlpha = 1;
+      work.fillStyle = '#000000';
+      work.fillRect(0, 0, fw, fh);
+
+      const tintChannel = (color) => {
+        snap.globalCompositeOperation = 'source-over';
+        snap.globalAlpha = 1;
+        snap.clearRect(0, 0, fw, fh);
+        snap.drawImage(src, 0, 0, w, h, 0, 0, fw, fh);
+        snap.globalCompositeOperation = 'multiply';
+        snap.fillStyle = color;
+        snap.fillRect(0, 0, fw, fh);
+        snap.globalCompositeOperation = 'source-over';
+      };
+
+      tintChannel('#ff0000');
+      work.globalCompositeOperation = 'lighter';
+      work.drawImage(this.postCanvas, shift, 0, fw, fh);
+      tintChannel('#00ffff');
+      work.drawImage(this.postCanvas, -shift, 0, fw, fh);
+      work.globalCompositeOperation = 'source-over';
+
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.9, chroma);
+      ctx.drawImage(this.blurCanvas, 0, 0, fw, fh, 0, 0, w, h);
+      ctx.restore();
+    }
+  }
+
+  // --- LIVE FEEL TUNER [T] ---
+
+  bindTuning() {
+    for (const key of Object.keys(TUNING_DEFAULTS)) {
+      const slider = document.getElementById(`tune-${key}`);
+      if (!slider) continue;
+      slider.addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        if (!isFinite(val)) return;
+        this.tuning[key] = val;
+        const label = document.getElementById(`val-${key}`);
+        if (label) label.textContent = val.toFixed(2);
+        this.saveStorage();
+      });
+      // Release focus only after the drag ends, not on every input tick.
+      slider.addEventListener('change', (e) => e.target.blur());
+    }
+    const reset = document.getElementById('tune-reset');
+    if (reset) reset.addEventListener('click', () => {
+      this.tuning = { ...TUNING_DEFAULTS };
+      this.syncTuningUI();
+      this.saveStorage();
+      window.soundEngine.playTactileClick();
+    });
+    const close = document.getElementById('tune-close');
+    if (close) close.addEventListener('click', () => {
+      const p = document.getElementById('tuning-panel');
+      if (p) p.classList.add('hidden');
+    });
+    this.syncTuningUI();
+  }
+
+  syncTuningUI() {
+    for (const key of Object.keys(TUNING_DEFAULTS)) {
+      const slider = document.getElementById(`tune-${key}`);
+      const label = document.getElementById(`val-${key}`);
+      if (slider) slider.value = this.tuning[key];
+      if (label) label.textContent = Number(this.tuning[key]).toFixed(2);
+    }
+  }
+
+  toggleTuningPanel() {
+    const p = document.getElementById('tuning-panel');
+    if (!p) return;
+    const show = p.classList.contains('hidden');
+    p.classList.toggle('hidden', !show);
+    if (show) this.syncTuningUI();
   }
 
   setLanguage(lang) {
@@ -692,6 +1219,14 @@ class CyberSnakeGame {
     this.frenzyRemainingTime = 60;
 
     this.activePowerups = { speed: 0, freeze: 0, magnet: 0, ghost: 0 };
+    this.hitStop = 0;
+    this.slowMo = 0;
+    this.impactCooldowns = {};
+    this.danger = { level: 0, kind: null, cell: null, side: null };
+    this.dangerView = { level: 0, kind: null, cell: null, side: null, nearMiss: false, nearMissSeverity: 0 };
+    this.prevDangerLevel = 0;
+    this.nearMissCooldown = 0;
+    this.syncComboIntensity();
 
     if (this.difficulty === 'easy') this.baseStepInterval = 0.14;
     else if (this.difficulty === 'hard') this.baseStepInterval = 0.09;
@@ -727,6 +1262,7 @@ class CyberSnakeGame {
     const pxY = (startY + 0.5) * cellPx;
     this.particles.spawnShockwave(pxX, pxY, '#ffffff', 55, 0.45);
     this.particles.spawnFoodBurst(pxX, pxY, this.theme.primary, 22, 1.2);
+    this.applyImpact('spawn', pxX, pxY);
 
     if (this.mode === 'hazards') this.generateHazards();
 
@@ -836,6 +1372,11 @@ class CyberSnakeGame {
     if (active && this.boostEnergy > 10) {
       if (!this.isBoosting) {
         window.soundEngine.playTurbo();
+        window.soundEngine.playImpact(0.5, 'low');
+        if (this.snake.length > 0) {
+          const c = this.cellSize;
+          this.applyImpact('turbo', (this.snake[0].x + 0.5) * c, (this.snake[0].y + 0.5) * c, this.dir);
+        }
         this.boostUsesCount++;
         if (this.boostUsesCount >= 5) this.unlockAchievement('ach_turbo');
       }
@@ -1033,6 +1574,7 @@ class CyberSnakeGame {
 
     this.comboTimer = this.comboDuration;
     this.combo = Math.min(5, this.combo + 1);
+    this.syncComboIntensity();
     if (this.combo > this.maxSessionCombo) {
       this.maxSessionCombo = this.combo;
       if (this.combo >= 3) this.unlockAchievement('ach_combo_3');
@@ -1048,6 +1590,8 @@ class CyberSnakeGame {
         basePts = 10;
         particleColor = this.theme.primary;
         window.soundEngine.playEat(this.combo);
+        this.applyImpact('core', pxX, pxY, this.dir);
+        window.soundEngine.playImpact(0.3, 'bright');
         break;
 
       case 'solar':
@@ -1055,7 +1599,8 @@ class CyberSnakeGame {
         particleColor = '#f59e0b';
         window.soundEngine.playSuperEat();
         label = `+${basePts * this.combo}`;
-        this.particles.addTrauma(0.12);
+        this.applyImpact('solar', pxX, pxY, this.dir);
+        window.soundEngine.playImpact(0.9, 'bright');
         break;
 
       case 'flux':
@@ -1065,7 +1610,8 @@ class CyberSnakeGame {
         window.soundEngine.playPowerup('flux');
         label = I18N[this.lang].powerupFreeze;
         this.unlockAchievement('ach_freeze');
-        this.particles.addTrauma(0.12);
+        this.applyImpact('powerup', pxX, pxY, this.dir, 'flux');
+        window.soundEngine.playImpact(0.55, 'bright');
         break;
 
       case 'magnet':
@@ -1074,7 +1620,8 @@ class CyberSnakeGame {
         this.activePowerups.magnet = 7.0;
         window.soundEngine.playPowerup('magnet');
         label = I18N[this.lang].powerupMagnet;
-        this.particles.addTrauma(0.12);
+        this.applyImpact('powerup', pxX, pxY, this.dir, 'magnet');
+        window.soundEngine.playImpact(0.55, 'bright');
         break;
 
       case 'ghost':
@@ -1083,7 +1630,8 @@ class CyberSnakeGame {
         this.activePowerups.ghost = 6.5;
         window.soundEngine.playPowerup('ghost');
         label = I18N[this.lang].powerupGhost;
-        this.particles.addTrauma(0.12);
+        this.applyImpact('powerup', pxX, pxY, this.dir, 'ghost');
+        window.soundEngine.playImpact(0.55, 'bright');
         break;
     }
 
@@ -1113,14 +1661,20 @@ class CyberSnakeGame {
 
   triggerDeath(reason = 'wall') {
     this.state = 'GAME_OVER';
-    window.soundEngine.playDeath();
-    this.particles.addTrauma(0.5);
+    this.danger = { level: 0, kind: null, cell: null, side: null };
+    this.dangerView = { level: 0, kind: null, cell: null, side: null, nearMiss: false, nearMissSeverity: 0 };
+    this.prevDangerLevel = 0;
+    this.nearMissCooldown = 0;
+    this.syncComboIntensityToZero();
+    window.soundEngine.playDeath(reason);
+    window.soundEngine.playImpact(1.15, 'low');
 
     const headPx = this.cellSize;
     const pxX = (this.snake[0].x + 0.5) * headPx;
     const pxY = (this.snake[0].y + 0.5) * headPx;
 
-    this.particles.spawnFoodBurst(pxX, pxY, '#ef4444', 36, 1.4);
+    this.applyImpact('death', pxX, pxY, reason === 'time' ? null : this.dir, reason);
+    this.particles.spawnFoodBurst(pxX, pxY, reason === 'time' ? '#38bdf8' : '#ef4444', 36, 1.4);
 
     const isNewHigh = this.score > this.highScore;
     if (isNewHigh) {
@@ -1205,6 +1759,7 @@ class CyberSnakeGame {
     this.unlockedAchievements.add(id);
     this.saveStorage();
     window.soundEngine.playAchievement();
+    this.applyImpact('achievement');
 
     const t = I18N[this.lang];
     const data = t[id] || { title: id, desc: '' };
@@ -1227,8 +1782,23 @@ class CyberSnakeGame {
     const dt = Math.min(0.08, (timestamp - this.lastTime) / 1000);
     this.lastTime = timestamp;
 
-    this.update(dt);
-    this.draw();
+    for (const key in this.impactCooldowns) {
+      this.impactCooldowns[key] = Math.max(0, this.impactCooldowns[key] - dt);
+    }
+
+    // Hit-stop / slow-mo affect the simulation only. Camera shake keeps real dt
+    // so the impact itself never gets frozen — that contrast is the whole feel.
+    let simDt = dt;
+    if (this.hitStop > 0) {
+      this.hitStop = Math.max(0, this.hitStop - dt);
+      simDt = dt * 0.06;
+    } else if (this.slowMo > 0) {
+      this.slowMo = Math.max(0, this.slowMo - dt);
+      simDt = dt * 0.45;
+    }
+
+    this.update(simDt);
+    this.draw(dt);
 
     // Render live hero preview when entity archive is open
     if (this.activeScreen === 'codex-modal') {
@@ -1266,8 +1836,11 @@ class CyberSnakeGame {
       if (this.comboTimer <= 0) {
         this.combo = 1;
         this.comboTimer = 0;
+        this.syncComboIntensity();
       }
     }
+
+    this.updateDangerTelegraph(dt);
 
     if (this.isBoosting) {
       this.boostEnergy = Math.max(0, this.boostEnergy - 45 * dt);
@@ -1316,10 +1889,7 @@ class CyberSnakeGame {
       }
     }
 
-    let currentInterval = this.baseStepInterval;
-    if (this.isBoosting) currentInterval *= 0.54;
-    if (this.activePowerups.speed > 0) currentInterval *= 0.68;
-    if (this.activePowerups.freeze > 0) currentInterval *= 1.6;
+    const currentInterval = this.getCurrentInterval();
 
     // Smooth head orientation damping
     const targetAngle = Math.atan2(this.dir.y, this.dir.x);
@@ -1360,7 +1930,7 @@ class CyberSnakeGame {
   }
 
   // --- RENDER PIPELINE ---
-  draw() {
+  draw(dt = 0) {
     const ctx = this.ctx;
     const w = this.canvas.width;
     const h = this.canvas.height;
@@ -1369,14 +1939,13 @@ class CyberSnakeGame {
     ctx.fillStyle = this.theme.bg;
     ctx.fillRect(0, 0, w, h);
 
-    const shake = this.particles.getShakeOffset();
+    const shake = this.particles.getShakeOffset(dt);
     ctx.save();
-    ctx.translate(shake.x, shake.y);
-    if (shake.rot !== 0) {
-      ctx.translate(w / 2, h / 2);
-      ctx.rotate(shake.rot);
-      ctx.translate(-w / 2, -h / 2);
-    }
+    // Zoom + rotation pivot around arena center; translation is the impact kick.
+    ctx.translate(w / 2 + shake.x, h / 2 + shake.y);
+    ctx.scale(shake.zoom, shake.zoom);
+    if (shake.rot !== 0) ctx.rotate(shake.rot);
+    ctx.translate(-w / 2, -h / 2);
 
     // 1. Minimal Hairline Grid
     this.drawGrid(ctx, w, h);
@@ -1395,10 +1964,15 @@ class CyberSnakeGame {
     // 5. Particles & Light Rings
     this.particles.draw(ctx);
 
-    // 6. Subtle Arena Perimeter
+    // 6. Imminent-collision telegraph + Subtle Arena Perimeter
+    if (this.state === 'PLAYING') this.drawDanger(ctx, w, h);
     this.drawBoundaries(ctx, w, h);
 
     ctx.restore();
+
+    // 7. Full-frame feedback (unshaken): flash + vignette + post-processing
+    this.particles.drawScreenFx(ctx, w, h);
+    this.applyPostFx(ctx, w, h);
   }
 
   drawGrid(ctx, w, h) {
@@ -1753,10 +2327,7 @@ class CyberSnakeGame {
     }
 
     // Sub-step progress (0.0 to 1.0)
-    let currentInterval = this.baseStepInterval;
-    if (this.isBoosting) currentInterval *= 0.54;
-    if (this.activePowerups.speed > 0) currentInterval *= 0.68;
-    if (this.activePowerups.freeze > 0) currentInterval *= 1.6;
+    const currentInterval = this.getCurrentInterval();
 
     const progress = (this.state === 'PLAYING')
       ? Math.max(0, Math.min(1.0, this.accumulatedTime / currentInterval))
@@ -1868,6 +2439,21 @@ class CyberSnakeGame {
 
     window.addEventListener('keydown', (e) => {
       window.soundEngine.ensureContext();
+
+      // Live game-feel tuner takes priority so sliders never steer the snake.
+      const tuningPanel = document.getElementById('tuning-panel');
+      const tuningOpen = tuningPanel && !tuningPanel.classList.contains('hidden');
+      if (e.code === 'KeyT') {
+        e.preventDefault();
+        this.toggleTuningPanel();
+        return;
+      }
+      if (tuningOpen && e.code === 'Escape') {
+        e.preventDefault();
+        tuningPanel.classList.add('hidden');
+        return;
+      }
+      if (tuningOpen) return;
 
       // Active console screen (archive / milestones / preferences)
       if (this.activeScreen === 'codex-modal' || this.activeScreen === 'achievements-modal' || this.activeScreen === 'settings-modal') {
@@ -2174,6 +2760,7 @@ class CyberSnakeGame {
     }
 
     this.updateSettingsUI();
+    this.bindTuning();
 
     // Video Game Console Menu Mouse Hover & Click
     document.querySelectorAll('#command-menu-list .command-menu-item').forEach((item, idx) => {
@@ -2261,6 +2848,13 @@ class CyberSnakeGame {
         window.soundEngine.setAmbientEnabled(e.target.checked);
       });
     }
+
+    const impactCheckbox = document.getElementById('toggle-impact');
+    if (impactCheckbox) {
+      impactCheckbox.addEventListener('change', (e) => {
+        this.setImpactEnabled(e.target.checked);
+      });
+    }
   }
 
   // Only one console screen is visible at a time
@@ -2314,6 +2908,8 @@ class CyberSnakeGame {
         el.checked = !el.checked;
         el.dispatchEvent(new Event('change'));
       }
+    } else if (key === 'impact') {
+      this.setImpactEnabled(!this.impactEnabled);
     } else if (key === 'theme') {
       const keys = Object.keys(THEMES);
       const idx = keys.indexOf(this.themeKey);
@@ -2335,15 +2931,18 @@ class CyberSnakeGame {
 
   cycleSettingByAction(action) {
     if (action === 'cycle-theme') {
-      this.settingsRowIndex = 2;
+      this.settingsRowIndex = 3;
       this.adjustSettingsValue(1);
     } else if (action === 'cycle-lang') {
-      this.settingsRowIndex = 3;
+      this.settingsRowIndex = 4;
       this.adjustSettingsValue(1);
     }
   }
 
   updateSettingsUI() {
+    const impactToggle = document.getElementById('toggle-impact');
+    if (impactToggle) impactToggle.checked = this.impactEnabled;
+
     const rows = document.querySelectorAll('#settings-flat [data-setting-row]');
     rows.forEach((row, idx) => {
       row.classList.toggle('active', idx === this.settingsRowIndex);
@@ -2354,6 +2953,8 @@ class CyberSnakeGame {
         chip.textContent = (window.soundEngine && window.soundEngine.sfxEnabled) ? 'ON' : 'OFF';
       } else if (key === 'music') {
         chip.textContent = (window.soundEngine && window.soundEngine.ambientEnabled) ? 'ON' : 'OFF';
+      } else if (key === 'impact') {
+        chip.textContent = this.impactEnabled ? 'ON' : 'OFF';
       } else if (key === 'theme') {
         chip.textContent = THEMES[this.themeKey] ? THEMES[this.themeKey].name : this.themeKey;
       } else if (key === 'lang') {
@@ -2659,6 +3260,11 @@ class CyberSnakeGame {
   returnToMainMenu() {
     window.soundEngine.playTactileClick();
     this.state = 'START';
+    this.danger = { level: 0, kind: null, cell: null, side: null };
+    this.dangerView = { level: 0, kind: null, cell: null, side: null, nearMiss: false, nearMissSeverity: 0 };
+    this.prevDangerLevel = 0;
+    this.nearMissCooldown = 0;
+    this.syncComboIntensityToZero();
     this.activeScreen = null;
     document.querySelectorAll('.game-modal').forEach(m => m.classList.add('hidden'));
     document.getElementById('start-modal').classList.remove('hidden');

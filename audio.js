@@ -20,9 +20,30 @@ class SoundEngine {
     this.isAmbientPlaying = false;
     this.ambientTimer = null;
     this.droneNodes = [];
+    this.comboNodes = null;
+    this.comboIntensity = 0;
 
     // Pure harmonious pentatonic frequencies for organic glass/marimba notes
     this.notes = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00];
+
+    // Deterministic round-robin pitch variation — never random (sounds sloppy).
+    this.variationCounters = {};
+    this.eatRepeat = 0;
+  }
+
+  variation(key) {
+    const seq = {
+      click: [1, 1.03, 0.97, 1.06, 0.94],
+      powerup: [1, 1.04, 0.96],
+      turbo: [1, 1.05, 0.95]
+    }[key] || [1];
+    const i = (this.variationCounters[key] || 0) % seq.length;
+    this.variationCounters[key] = i + 1;
+    return seq[i];
+  }
+
+  resetEatVariation() {
+    this.eatRepeat = 0;
   }
 
   init() {
@@ -73,6 +94,18 @@ class SoundEngine {
     }
   }
 
+  // Briefly dip the ambient bed so an impact transient cuts through the mix.
+  duckAmbient(amount = 0.45, duration = 0.18) {
+    if (!this.ctx || !this.ambientGain || !this.ambientEnabled) return;
+    const now = this.ctx.currentTime;
+    const base = this.ambientVolume;
+    const g = this.ambientGain.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(base * (1 - Math.min(0.9, amount)), now + 0.02);
+    g.setTargetAtTime(base, now + 0.04, Math.max(0.02, duration / 3));
+  }
+
   // --- TACTILE STUDIO SFX ---
 
   // Tactile micro-click (like a Leica camera dial or Apple haptic tap)
@@ -85,9 +118,10 @@ class SoundEngine {
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
 
+    const v = this.variation('click');
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(1200, now);
-    osc.frequency.exponentialRampToValueAtTime(180, now + 0.012);
+    osc.frequency.setValueAtTime(1200 * v, now);
+    osc.frequency.exponentialRampToValueAtTime(180 * v, now + 0.012);
 
     gain.gain.setValueAtTime(0.08, now);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.014);
@@ -109,9 +143,10 @@ class SoundEngine {
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
 
+    const v = this.variation('click');
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(850, now);
-    osc.frequency.exponentialRampToValueAtTime(320, now + 0.018);
+    osc.frequency.setValueAtTime(850 * v, now);
+    osc.frequency.exponentialRampToValueAtTime(320 * v, now + 0.018);
 
     gain.gain.setValueAtTime(0.065, now);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.02);
@@ -187,7 +222,15 @@ class SoundEngine {
     if (!this.ctx) return;
 
     const now = this.ctx.currentTime;
-    const noteIdx = Math.min(this.notes.length - 1, (combo - 1) % this.notes.length);
+    // Combo climbs a pentatonic ladder; at max it shimmers between the top notes
+    // instead of repeating the same 440 Hz forever.
+    let noteIdx = Math.min(this.notes.length - 1, combo - 1);
+    if (combo >= 5) {
+      noteIdx = 5 + (this.eatRepeat % 2);
+      this.eatRepeat++;
+    } else {
+      this.eatRepeat = 0;
+    }
     const fundamental = this.notes[noteIdx];
 
     // Primary bell tone
@@ -261,9 +304,10 @@ class SoundEngine {
     const filter = this.ctx.createBiquadFilter();
     const gain = this.ctx.createGain();
 
+    const v = this.variation('powerup');
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(220, now);
-    osc.frequency.exponentialRampToValueAtTime(660, now + 0.26);
+    osc.frequency.setValueAtTime(220 * v, now);
+    osc.frequency.exponentialRampToValueAtTime(660 * v, now + 0.26);
 
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(800, now);
@@ -292,9 +336,10 @@ class SoundEngine {
     const filter = this.ctx.createBiquadFilter();
     const gain = this.ctx.createGain();
 
+    const v = this.variation('turbo');
     osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(90, now);
-    osc.frequency.linearRampToValueAtTime(140, now + 0.12);
+    osc.frequency.setValueAtTime(90 * v, now);
+    osc.frequency.linearRampToValueAtTime(140 * v, now + 0.12);
 
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(280, now);
@@ -312,29 +357,184 @@ class SoundEngine {
     osc.stop(now + 0.16);
   }
 
-  // Cinematic 808 Sub-Bass Death Drop (warm, deep impact, zero harsh noise)
-  playDeath() {
+  // Death has a distinct voice for every cause — the player learns what killed them.
+  playDeath(reason = 'wall') {
+    if (!this.sfxEnabled) return;
+    this.ensureContext();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    if (reason === 'hazard') {
+      // Obsidian pylon: inharmonic metallic resonance with a fast attack.
+      [318, 521, 743, 1109].forEach((f, i) => {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(f * (1 + (Math.random() - 0.5) * 0.012), now);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.17 / (i + 1), now + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.6 - i * 0.08);
+        o.connect(g);
+        g.connect(this.sfxGain);
+        o.start(now);
+        o.stop(now + 0.65);
+      });
+      return;
+    }
+
+    if (reason === 'time') {
+      // Frenzy timeout: cold descending minor third, slow freeze-out.
+      [659.25, 493.88].forEach((f, i) => {
+        const t = now + i * 0.14;
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.15, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+        o.connect(g);
+        g.connect(this.sfxGain);
+        o.start(t);
+        o.stop(t + 0.75);
+      });
+      return;
+    }
+
+    // wall = hard 808 kick / self = muffled dull thud
+    const sharp = reason !== 'self';
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(sharp ? 120 : 84, now);
+    osc.frequency.exponentialRampToValueAtTime(sharp ? 32 : 38, now + (sharp ? 0.7 : 0.36));
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(sharp ? 0.45 : 0.3, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + (sharp ? 0.75 : 0.44));
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + (sharp ? 0.8 : 0.5));
+  }
+
+  // Imminent-collision warning — two short glass ticks, rising.
+  playWarning() {
+    if (!this.sfxEnabled) return;
+    this.ensureContext();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    [880, 1174.66].forEach((f, i) => {
+      const t = now + i * 0.07;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.055, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+      o.connect(g);
+      g.connect(this.sfxGain);
+      o.start(t);
+      o.stop(t + 0.09);
+    });
+  }
+
+  // Near-miss is a RELIEF cue, not a reward: downward, soft-attack, noise-led.
+  // No rising chime — that would read as "pickup / achievement" to the player.
+  playNearMiss(severity = 1) {
+    if (!this.sfxEnabled) return;
+    this.ensureContext();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const s = Math.max(0.12, Math.min(1, severity));
+    const dur = 0.14 + 0.09 * s;
+
+    // Air moving past the head: band-passed noise sweeping DOWN only.
+    const len = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const t = i / len;
+      data[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * t); // fade in and out
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.setValueAtTime(0.8, now);
+    filter.frequency.setValueAtTime(2200, now);
+    filter.frequency.exponentialRampToValueAtTime(380 + 600 * (1 - s), now + dur);
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.06 * s, now);
+    ng.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    src.connect(filter);
+    filter.connect(ng);
+    ng.connect(this.sfxGain);
+    src.start(now);
+    src.stop(now + dur + 0.01);
+
+    // Quiet non-pentatonic body tone — a low exhale, never a musical ping.
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    // Closer call = deeper exhale; distant call = lighter, higher one.
+    osc.frequency.setValueAtTime(262 + (1 - s) * 90, now);
+    osc.frequency.exponentialRampToValueAtTime(165 + (1 - s) * 70, now + dur * 0.9);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.03 * s, now + 0.04); // soft attack, no "plink"
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur + 0.02);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + dur + 0.03);
+  }
+
+  // Short tactile impact transient — gives weight to every collision / pickup.
+  // 'low' = death & heavy hits, 'bright' = pickups & boosts.
+  playImpact(strength = 1, tone = 'low') {
     if (!this.sfxEnabled) return;
     this.ensureContext();
     if (!this.ctx) return;
 
     const now = this.ctx.currentTime;
+    const s = Math.max(0.2, Math.min(1.4, strength));
+    const bright = tone === 'bright';
+
+    // Sub transient with a fast pitch drop
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
-
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(120, now);
-    osc.frequency.exponentialRampToValueAtTime(32, now + 0.7);
-
+    osc.frequency.setValueAtTime(bright ? 420 : 190, now);
+    osc.frequency.exponentialRampToValueAtTime(bright ? 130 : 42, now + 0.16);
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.45, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
-
+    gain.gain.linearRampToValueAtTime(0.22 * s, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
     osc.connect(gain);
     gain.connect(this.sfxGain);
-
     osc.start(now);
-    osc.stop(now + 0.8);
+    osc.stop(now + 0.22);
+
+    // Filtered noise snap (pre-generated it would click; this decays linearly)
+    const len = Math.floor(this.ctx.sampleRate * 0.09);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(bright ? 3200 : 1100, now);
+    filter.frequency.exponentialRampToValueAtTime(300, now + 0.09);
+    const noiseGain = this.ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.1 * s, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    src.connect(filter);
+    filter.connect(noiseGain);
+    noiseGain.connect(this.sfxGain);
+    src.start(now);
+    src.stop(now + 0.1);
   }
 
   // Subtle achievement ping
@@ -372,6 +572,7 @@ class SoundEngine {
 
     this.isAmbientPlaying = true;
     this.initDrone();
+    this.setComboIntensity(this.comboIntensity);
   }
 
   stopAmbient() {
@@ -383,6 +584,63 @@ class SoundEngine {
       } catch (e) {}
     });
     this.droneNodes = [];
+    this.stopComboLayer();
+  }
+
+  // Combo-driven octave layer: the soundscape accelerates with the streak.
+  setComboIntensity(level = 0) {
+    this.comboIntensity = Math.max(0, Math.min(1, level));
+    if (!this.ctx || !this.ambientEnabled || !this.isAmbientPlaying) return;
+    if (!this.comboNodes && this.comboIntensity > 0.02) this.initComboLayer();
+    if (this.comboNodes) {
+      this.comboNodes.gain.gain.setTargetAtTime(
+        this.comboIntensity * 0.055, this.ctx.currentTime, 0.25
+      );
+    }
+  }
+
+  initComboLayer() {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    const pulse = ctx.createGain();
+    pulse.gain.setValueAtTime(0.6, now);
+    gain.connect(pulse);
+    pulse.connect(this.ambientGain);
+
+    const oscs = [];
+    [130.81, 196.00].forEach((f, i) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f * 2 + i * 0.4, now); // one octave above the drone
+      o.connect(gain);
+      o.start(now);
+      oscs.push(o);
+    });
+
+    // LFO modulates a serial pulse gain, so the level automation stays clean.
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(3.2, now);
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.setValueAtTime(0.4, now);
+    lfo.connect(lfoGain);
+    lfoGain.connect(pulse.gain);
+    lfo.start(now);
+
+    this.comboNodes = { gain, pulse, oscs, lfo, lfoGain };
+  }
+
+  stopComboLayer() {
+    if (!this.comboNodes) return;
+    const n = this.comboNodes;
+    n.oscs.forEach(o => { try { o.stop(); o.disconnect(); } catch (e) {} });
+    try { n.lfo.stop(); n.lfo.disconnect(); } catch (e) {}
+    try { n.gain.disconnect(); n.pulse.disconnect(); n.lfoGain.disconnect(); } catch (e) {}
+    this.comboNodes = null;
   }
 
   initDrone() {
