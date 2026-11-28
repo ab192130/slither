@@ -46,16 +46,17 @@ const I18N = {
     powerupMagnet: "KVANT MAQNİTİ",
     powerupGhost: "SPEKTRAL KEÇİD",
     close: "Bağla",
-    menuStart: "BAŞLA // START EXPEDITION",
+    menuStart: "BAŞLA",
     systemOnline: "SİSTEM AKTİVDİR",
     pressToCommence: "BAŞLAMAQ ÜÇÜN [SPACE] BASIN",
-    pauseResume: "DAVAM ET // RESUME",
-    pauseCodex: "KVANT KODEKSİ // ENTITIES",
-    pauseSettings: "TƏNZİMLƏMƏLƏR // SETTINGS",
-    pauseRestart: "YENİDƏN BAŞLA // RESTART",
-    pauseMainMenu: "ƏSAS MENYU // MAIN MENU",
+    fullscreen: "TAM EKRAN",
+    pauseResume: "DAVAM ET",
+    pauseCodex: "KVANT KODEKSİ",
+    pauseSettings: "TƏNZİMLƏMƏLƏR",
+    pauseRestart: "YENİDƏN BAŞLA",
+    pauseMainMenu: "ƏSAS MENYU",
     codex: "Zərrələr",
-    codexTitle: "KVANT KODEKSİ // ZƏRRƏLƏR",
+    codexTitle: "KVANT KODEKSİ",
     codexSubtitle: "Arenadakı kinetik motelar və gücləndiricilər",
     entity_core: {
       name: "Luminous Pearl",
@@ -146,16 +147,17 @@ const I18N = {
     powerupMagnet: "QUANTUM MAGNET",
     powerupGhost: "SPECTRAL PHASE",
     close: "Dismiss",
-    menuStart: "INITIALIZE EXPEDITION",
+    menuStart: "START EXPEDITION",
     systemOnline: "SYSTEM ONLINE",
     pressToCommence: "PRESS [SPACE] TO COMMENCE",
+    fullscreen: "FULLSCREEN",
     pauseResume: "RESUME SESSION",
-    pauseCodex: "QUANTUM CODEX // ENTITIES",
-    pauseSettings: "PREFERENCES // SETTINGS",
+    pauseCodex: "QUANTUM CODEX",
+    pauseSettings: "PREFERENCES",
     pauseRestart: "RESTART EXPEDITION",
     pauseMainMenu: "MAIN MENU",
     codex: "Entities",
-    codexTitle: "QUANTUM CODEX // ENTITIES",
+    codexTitle: "QUANTUM CODEX",
     codexSubtitle: "Properties and kinetic behaviors of arena entities",
     entity_core: {
       name: "Luminous Pearl",
@@ -1275,7 +1277,7 @@ class CyberSnakeGame {
       powerupBadge.classList.remove('hidden');
       const first = activeList[0];
       const secLeft = Math.ceil(this.activePowerups[first]);
-      powerupBadge.textContent = `${first.toUpperCase()} // ${secLeft}s`;
+      powerupBadge.textContent = `${first.toUpperCase()} ${secLeft}s`;
     } else {
       powerupBadge.classList.add('hidden');
     }
