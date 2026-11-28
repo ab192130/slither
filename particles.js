@@ -1,5 +1,5 @@
 /**
- * HIGGSFIELD CINEMATIC PARTICLE & MOTION SYSTEM
+ * KINETIC SLITHER PARTICLE & MOTION SYSTEM
  * Ethereal micro-dust, razor-thin luminous shockwaves, smooth kinetic physics,
  * and high-fidelity optical camera damping.
  */

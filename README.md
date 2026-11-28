@@ -1,4 +1,4 @@
-# ✦ HIGGSFIELD // SLITHER
+# ✦ KINETIC // SLITHER
 
 Kinetic Minimalist Slither Experience. Təmizlənmiş (deslopped), studiya səviyyəli konsol/video oyunu interfeysi, canlı Attract Mode AI simulyasiyası və axıcı sub-piksel kinetika.
 
