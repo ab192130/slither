@@ -49,6 +49,11 @@ const I18N = {
     menuStart: "BAŞLA // START EXPEDITION",
     systemOnline: "SİSTEM AKTİVDİR",
     pressToCommence: "BAŞLAMAQ ÜÇÜN [SPACE] BASIN",
+    pauseResume: "DAVAM ET // RESUME",
+    pauseCodex: "KVANT KODEKSİ // ENTITIES",
+    pauseSettings: "TƏNZİMLƏMƏLƏR // SETTINGS",
+    pauseRestart: "YENİDƏN BAŞLA // RESTART",
+    pauseMainMenu: "ƏSAS MENYU // MAIN MENU",
     codex: "Zərrələr",
     codexTitle: "KVANT KODEKSİ // ZƏRRƏLƏR",
     codexSubtitle: "Arenadakı kinetik motelar və gücləndiricilər",
@@ -144,6 +149,11 @@ const I18N = {
     menuStart: "INITIALIZE EXPEDITION",
     systemOnline: "SYSTEM ONLINE",
     pressToCommence: "PRESS [SPACE] TO COMMENCE",
+    pauseResume: "RESUME SESSION",
+    pauseCodex: "QUANTUM CODEX // ENTITIES",
+    pauseSettings: "PREFERENCES // SETTINGS",
+    pauseRestart: "RESTART EXPEDITION",
+    pauseMainMenu: "MAIN MENU",
     codex: "Entities",
     codexTitle: "QUANTUM CODEX // ENTITIES",
     codexSubtitle: "Properties and kinetic behaviors of arena entities",
@@ -335,6 +345,7 @@ class CyberSnakeGame {
 
     // Video Game Menu Console Navigation
     this.menuIndex = 0;
+    this.pauseMenuIndex = 0;
     this.modesList = ['classic', 'portal', 'hazards', 'frenzy'];
     this.diffsList = ['easy', 'normal', 'hard'];
 
@@ -806,14 +817,65 @@ class CyberSnakeGame {
   togglePause() {
     if (this.state === 'PLAYING') {
       this.state = 'PAUSED';
-      window.soundEngine.playTactileClick();
-      document.getElementById('pause-modal').classList.remove('hidden');
+      this.pauseMenuIndex = 0;
+      window.soundEngine.playMenuSelect();
+      const modal = document.getElementById('pause-modal');
+      if (modal) modal.classList.remove('hidden');
+      this.updatePauseMenuUI();
     } else if (this.state === 'PAUSED') {
       this.state = 'PLAYING';
       window.soundEngine.playTactileClick();
-      document.getElementById('pause-modal').classList.add('hidden');
+      const modal = document.getElementById('pause-modal');
+      if (modal) modal.classList.add('hidden');
       this.lastTime = performance.now();
     }
+  }
+
+  // --- CONSOLE PAUSE MENU CONTROLS ---
+
+  navigatePauseMenu(delta) {
+    window.soundEngine.playMenuMove();
+    const count = 5;
+    this.pauseMenuIndex = (this.pauseMenuIndex + delta + count) % count;
+    this.updatePauseMenuUI();
+  }
+
+  executePauseMenuAction() {
+    window.soundEngine.playMenuSelect();
+    switch (this.pauseMenuIndex) {
+      case 0: // RESUME
+        this.togglePause();
+        break;
+      case 1: // CODEX
+        this.showCodexModal();
+        break;
+      case 2: // SETTINGS
+        this.showModal('settings-modal');
+        break;
+      case 3: // RESTART
+        this.startGame();
+        break;
+      case 4: // MAIN MENU
+        this.returnToMainMenu();
+        break;
+    }
+  }
+
+  updatePauseMenuUI() {
+    const items = document.querySelectorAll('#pause-menu-list .command-menu-item');
+    items.forEach((item, idx) => {
+      item.classList.toggle('active', idx === this.pauseMenuIndex);
+    });
+    this.updatePauseTelemetry();
+  }
+
+  updatePauseTelemetry() {
+    const scoreEl = document.getElementById('pause-score');
+    if (scoreEl) scoreEl.textContent = this.formatNumber(this.score);
+    const lenEl = document.getElementById('pause-length');
+    if (lenEl) lenEl.textContent = this.snake.length;
+    const comboEl = document.getElementById('pause-combo');
+    if (comboEl) comboEl.textContent = `${this.combo}x`;
   }
 
   // Shortest arc angle interpolation
@@ -1729,6 +1791,42 @@ class CyberSnakeGame {
     window.addEventListener('keydown', (e) => {
       window.soundEngine.ensureContext();
 
+      // Console Pause Menu Navigation
+      if (this.state === 'PAUSED') {
+        const overlayIds = ['codex-modal', 'settings-modal', 'achievements-modal'];
+        const openOverlay = overlayIds.find(id => {
+          const el = document.getElementById(id);
+          return el && !el.classList.contains('hidden');
+        });
+
+        if (e.code === 'Escape' || e.code === 'KeyP') {
+          e.preventDefault();
+          if (openOverlay) {
+            document.getElementById(openOverlay).classList.add('hidden');
+          } else {
+            this.togglePause();
+          }
+          return;
+        }
+
+        if (openOverlay) return;
+
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') {
+          e.preventDefault();
+          this.navigatePauseMenu(-1);
+        } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
+          e.preventDefault();
+          this.navigatePauseMenu(1);
+        } else if (e.code === 'Enter' || e.code === 'Space') {
+          e.preventDefault();
+          this.executePauseMenuAction();
+        } else if (e.code === 'KeyF') {
+          e.preventDefault();
+          this.toggleFullscreen();
+        }
+        return;
+      }
+
       // Video Game Menu Console Navigation when in START state
       if (this.state === 'START') {
         const codexOpen = !document.getElementById('codex-modal').classList.contains('hidden');
@@ -1867,11 +1965,7 @@ class CyberSnakeGame {
     };
 
     safeBind('btn-start-game', 'click', () => this.startGame());
-    safeBind('btn-resume', 'click', () => this.togglePause());
-    safeBind('btn-restart-pause', 'click', () => this.startGame());
     safeBind('btn-restart-over', 'click', () => this.startGame());
-
-    safeBind('btn-menu-pause', 'click', () => this.returnToMainMenu());
     safeBind('btn-menu-over', 'click', () => this.returnToMainMenu());
 
     safeBind('btn-open-settings', 'click', () => this.showModal('settings-modal'));
@@ -1881,12 +1975,11 @@ class CyberSnakeGame {
     safeBind('btn-open-codex', 'click', () => this.showCodexModal());
     safeBind('btn-close-codex', 'click', () => this.hideModal('codex-modal'));
 
-    safeBind('btn-pause-codex', 'click', () => this.showCodexModal());
     safeBind('btn-fullscreen', 'click', () => this.toggleFullscreen());
     safeBind('btn-press-launch', 'click', () => this.startGame());
 
     // Video Game Console Menu Mouse Hover & Click
-    document.querySelectorAll('.command-menu-item').forEach((item, idx) => {
+    document.querySelectorAll('#command-menu-list .command-menu-item').forEach((item, idx) => {
       item.addEventListener('mouseenter', () => {
         if (this.state === 'START' && this.menuIndex !== idx) {
           this.menuIndex = idx;
@@ -1898,6 +1991,21 @@ class CyberSnakeGame {
         if (e.target.classList.contains('stepper-arrow')) return;
         this.menuIndex = idx;
         this.executeMenuAction();
+      });
+    });
+
+    // Console Pause Menu Mouse Hover & Click
+    document.querySelectorAll('#pause-menu-list .command-menu-item').forEach((item, idx) => {
+      item.addEventListener('mouseenter', () => {
+        if (this.state === 'PAUSED' && this.pauseMenuIndex !== idx) {
+          this.pauseMenuIndex = idx;
+          window.soundEngine.playMenuMove();
+          this.updatePauseMenuUI();
+        }
+      });
+      item.addEventListener('click', () => {
+        this.pauseMenuIndex = idx;
+        this.executePauseMenuAction();
       });
     });
 

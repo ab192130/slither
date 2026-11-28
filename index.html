@@ -171,15 +171,74 @@
         </div>
       </div>
 
-      <!-- PAUSE OVERLAY -->
-      <div id="pause-modal" class="game-modal hidden">
-        <div class="modal-content" style="max-width: 320px;">
-          <h2 class="brand-title" style="font-size: 16px;" data-i18n="paused">FASİLƏ</h2>
-          
-          <button id="btn-resume" class="btn-primary" data-i18n="resume">DAVAM ET</button>
-          <button id="btn-pause-codex" class="btn-secondary" data-i18n="codex">Zərrələr</button>
-          <button id="btn-restart-pause" class="btn-secondary" data-i18n="restart">YENİDƏN</button>
-          <button id="btn-menu-pause" class="btn-secondary" data-i18n="mainMenu">MENYU</button>
+      <!-- PAUSE // CONSOLE SUSPEND MENU -->
+      <div id="pause-modal" class="game-modal pause-screen-active hidden">
+        <div class="pause-screen-container">
+
+          <div class="pause-header-bar">
+            <div class="pause-brand-group">
+              <div class="brand-eyebrow">SESSION SUSPENDED // SYSTEM IDLE</div>
+              <h2 class="pause-hero-title" data-i18n="paused">FASİLƏ</h2>
+            </div>
+
+            <div class="pause-telemetry">
+              <div class="telemetry-item">
+                <span data-i18n="score">XAL</span>
+                <strong id="pause-score">000</strong>
+              </div>
+              <div class="telemetry-item">
+                <span data-i18n="length">ÖLÇÜ</span>
+                <strong id="pause-length">4</strong>
+              </div>
+              <div class="telemetry-item">
+                <span data-i18n="combo">ÇARPAN</span>
+                <strong id="pause-combo">1x</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="pause-menu-wrapper">
+            <div class="command-menu-list" id="pause-menu-list">
+              <div class="command-menu-item active" data-pause-index="0">
+                <span class="cmd-idx">01</span>
+                <span class="cmd-cursor">▸</span>
+                <span class="cmd-text" data-i18n="pauseResume">DAVAM ET // RESUME</span>
+              </div>
+              <div class="command-menu-item" data-pause-index="1">
+                <span class="cmd-idx">02</span>
+                <span class="cmd-cursor">▸</span>
+                <span class="cmd-text" data-i18n="pauseCodex">KVANT KODEKSİ // ENTITIES</span>
+              </div>
+              <div class="command-menu-item" data-pause-index="2">
+                <span class="cmd-idx">03</span>
+                <span class="cmd-cursor">▸</span>
+                <span class="cmd-text" data-i18n="pauseSettings">TƏNZİMLƏMƏLƏR // SETTINGS</span>
+              </div>
+              <div class="command-menu-item" data-pause-index="3">
+                <span class="cmd-idx">04</span>
+                <span class="cmd-cursor">▸</span>
+                <span class="cmd-text" data-i18n="pauseRestart">YENİDƏN BAŞLA // RESTART</span>
+              </div>
+              <div class="command-menu-item" data-pause-index="4">
+                <span class="cmd-idx">05</span>
+                <span class="cmd-cursor">▸</span>
+                <span class="cmd-text" data-i18n="pauseMainMenu">ƏSAS MENYU // MAIN MENU</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="pause-footer-bar">
+            <div class="footer-nav-hint">
+              <span class="key-hint">W/S</span> <span class="key-hint">↑/↓</span> NAVIGATE &nbsp;•&nbsp;
+              <span class="key-hint">ENTER/SPACE</span> EXECUTE &nbsp;•&nbsp;
+              <span class="key-hint">ESC</span> RESUME
+            </div>
+            <div class="pause-status-chip">
+              <span class="status-dot"></span>
+              <span data-i18n="paused">FASİLƏ</span>
+            </div>
+          </div>
+
         </div>
       </div>
 

@@ -212,6 +212,114 @@ body {
   padding: 0;
 }
 
+/* CONSOLE PAUSE / SUSPEND SCREEN */
+.game-modal.pause-screen-active {
+  background: linear-gradient(110deg, rgba(7, 7, 9, 0.94) 0%, rgba(7, 7, 9, 0.78) 52%, rgba(7, 7, 9, 0.3) 100%);
+  backdrop-filter: blur(10px) saturate(130%);
+  -webkit-backdrop-filter: blur(10px) saturate(130%);
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+}
+
+.pause-screen-container {
+  width: 100%;
+  height: 100%;
+  padding: 38px 46px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+  animation: titleScreenFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pause-header-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  z-index: 2;
+}
+
+.pause-brand-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.pause-hero-title {
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffffff;
+  line-height: 1.1;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.9);
+}
+
+.pause-telemetry {
+  display: flex;
+  align-items: flex-start;
+  gap: 22px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 10px 16px;
+}
+
+.telemetry-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.telemetry-item span {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.telemetry-item strong {
+  font-size: 17px;
+  font-weight: 600;
+  font-feature-settings: "tnum";
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.pause-menu-wrapper {
+  max-width: 480px;
+  margin: 16px 0;
+  z-index: 2;
+}
+
+.pause-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 18px;
+  z-index: 2;
+}
+
+.pause-status-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  border-radius: 100px;
+  padding: 5px 12px;
+}
+
 .title-screen-container {
   width: 100%;
   height: 100%;
