@@ -1200,6 +1200,7 @@ input:checked + .slider:before {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 14px;
   margin: 16px 0;
   z-index: 2;
@@ -1209,6 +1210,7 @@ input:checked + .slider:before {
 .screen-body.split {
   display: grid;
   grid-template-columns: minmax(220px, 0.85fr) 1.15fr;
+  align-content: center;
   gap: 20px;
 }
 
@@ -1249,6 +1251,8 @@ input:checked + .slider:before {
 .archive-list {
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  max-height: min(420px, 100%);
   gap: 6px;
   overflow-y: auto;
   padding-right: 4px;
@@ -1378,6 +1382,7 @@ input:checked + .slider:before {
 .achievement-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  align-content: center;
   gap: 10px;
   overflow-y: auto;
   padding-right: 4px;
@@ -1437,6 +1442,7 @@ input:checked + .slider:before {
 .settings-tabs {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 6px;
 }
 
@@ -1462,6 +1468,7 @@ input:checked + .slider:before {
 .settings-content {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 14px;
 }
 
@@ -1578,6 +1585,18 @@ input:checked + .slider:before {
 }
 
 @media (max-width: 768px) {
+  .screen-body:not(.split),
+  .screen-body.split,
+  .archive-list,
+  .achievement-grid,
+  .settings-tabs,
+  .settings-content {
+    justify-content: flex-start;
+    align-content: start;
+  }
+  .archive-list {
+    max-height: none;
+  }
   .screen-body.split {
     grid-template-columns: 1fr;
   }
