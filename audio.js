@@ -1,5 +1,5 @@
 /**
- * KINETIC SLITHER AUDIO ENGINE
+ * SLITHER AUDIO ENGINE
  * Minimalist, tactile sound design: organic acoustic pings, deep 808 sub-bass,
  * micro haptic clicks, and warm generative cinematic ambient soundscape.
  */

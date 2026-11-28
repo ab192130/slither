@@ -1,5 +1,5 @@
 /**
- * KINETIC SLITHER ENGINE (Studio-Grade Deslopped Experience)
+ * SLITHER ENGINE (Studio-Grade Deslopped Experience)
  * Smooth kinetic rendering, procedural luminous motes, minimal tactile feedback,
  * and high-end interactive state management.
  */
@@ -7,8 +7,8 @@
 // Refined Studio Localization
 const I18N = {
   az: {
-    title: "KINETIC // SLITHER",
-    subtitle: "Kinetic Minimalist Simulation",
+    title: "SLITHER",
+    subtitle: "Minimalist Arcade Simulation",
     score: "XAL",
     highScore: "REKORD",
     combo: "ÇARPAN",
@@ -102,8 +102,8 @@ const I18N = {
     ach_turbo: { title: "Hiper Sürət", desc: "Turbo gücündən 5 dəfə istifadə et" }
   },
   en: {
-    title: "KINETIC // SLITHER",
-    subtitle: "Kinetic Minimalist Simulation",
+    title: "SLITHER",
+    subtitle: "Minimalist Arcade Simulation",
     score: "SCORE",
     highScore: "BEST",
     combo: "MULTIPLIER",
@@ -358,17 +358,17 @@ class CyberSnakeGame {
 
   loadStorage() {
     try {
-      const savedScore = localStorage.getItem('kinetic_slither_high');
+      const savedScore = localStorage.getItem('slither_high');
       if (savedScore) this.highScore = parseInt(savedScore, 10) || 0;
 
-      const savedTheme = localStorage.getItem('kinetic_slither_theme');
+      const savedTheme = localStorage.getItem('slither_theme');
       if (savedTheme && THEMES[savedTheme]) this.themeKey = savedTheme;
       else this.themeKey = 'obsidian';
 
-      const savedLang = localStorage.getItem('kinetic_slither_lang');
+      const savedLang = localStorage.getItem('slither_lang');
       if (savedLang && I18N[savedLang]) this.lang = savedLang;
 
-      const savedAchs = localStorage.getItem('kinetic_slither_ach');
+      const savedAchs = localStorage.getItem('slither_ach');
       if (savedAchs) {
         JSON.parse(savedAchs).forEach(id => this.unlockedAchievements.add(id));
       }
@@ -377,10 +377,10 @@ class CyberSnakeGame {
 
   saveStorage() {
     try {
-      localStorage.setItem('kinetic_slither_high', this.highScore.toString());
-      localStorage.setItem('kinetic_slither_theme', this.themeKey);
-      localStorage.setItem('kinetic_slither_lang', this.lang);
-      localStorage.setItem('kinetic_slither_ach', JSON.stringify([...this.unlockedAchievements]));
+      localStorage.setItem('slither_high', this.highScore.toString());
+      localStorage.setItem('slither_theme', this.themeKey);
+      localStorage.setItem('slither_lang', this.lang);
+      localStorage.setItem('slither_ach', JSON.stringify([...this.unlockedAchievements]));
     } catch (e) {}
   }
 
