@@ -1,0 +1,2234 @@
+/**
+ * HIGGSFIELD SLITHER ENGINE (Studio-Grade Deslopped Experience)
+ * Smooth kinetic rendering, procedural luminous motes, minimal tactile feedback,
+ * and high-end interactive state management.
+ */
+
+// Refined Studio Localization
+const I18N = {
+  az: {
+    title: "HIGGSFIELD // SLITHER",
+    subtitle: "Kinetic Minimalist Simulation",
+    score: "XAL",
+    highScore: "REKORD",
+    combo: "ÇARPAN",
+    length: "ÖLÇÜ",
+    boost: "TURBO",
+    classic: "Klassik",
+    portal: "Keçid",
+    hazards: "Monolitlər",
+    frenzy: "Taym-Atak (60s)",
+    mode: "Rejim",
+    theme: "Palitra",
+    difficulty: "Dinamika",
+    diffEasy: "Mülayim",
+    diffNormal: "Standart",
+    diffHard: "Ciddi",
+    play: "BAŞLA",
+    resume: "DAVAM ET",
+    restart: "YENİDƏN",
+    mainMenu: "MENYU",
+    settings: "Tənzimləmələr",
+    achievements: "Nailiyyətlər",
+    sound: "Taktil Səslər",
+    music: "Generativ Ambient",
+    paused: "FASİLƏ",
+    gameOver: "SESSİYA BİTDİ",
+    newRecord: "YENİ ŞƏXSİ REKORD",
+    foodEaten: "Toplanan Mote",
+    maxCombo: "Maksimal Çarpan",
+    survivalTime: "Müddət",
+    howToPlay: "[WASD] və ya [Oxlar] hərəkət. [Space] Turbo. [P] Fasilə.",
+    touchTip: "Sürüşdürün və ya toxunma düymələrindən istifadə edin.",
+    achUnlocked: "Nailiyyət Əldə Edildi",
+    powerupSpeed: "SÜRƏT DALĞASI",
+    powerupFreeze: "KRYO DONMA",
+    powerupMagnet: "KVANT MAQNİTİ",
+    powerupGhost: "SPEKTRAL KEÇİD",
+    close: "Bağla",
+    menuStart: "BAŞLA // START EXPEDITION",
+    systemOnline: "SİSTEM AKTİVDİR",
+    pressToCommence: "BAŞLAMAQ ÜÇÜN [SPACE] BASIN",
+    codex: "Zərrələr",
+    codexTitle: "KVANT KODEKSİ // ZƏRRƏLƏR",
+    codexSubtitle: "Arenadakı kinetik motelar və gücləndiricilər",
+    entity_core: {
+      name: "Luminous Pearl",
+      sub: "Kvant Mirvarisi • Əsas",
+      desc: "İlanın kütləsini 1 vahid böyüdür, +10 xal verir və kombo zəncirini aktiv saxlayır.",
+      stats: "+10 Xal • Sonsuz Ömür • Tez-tez"
+    },
+    entity_solar: {
+      name: "Solar Singularity",
+      sub: "Günəş Pulsarı • Nadir",
+      desc: "Məhdud vaxt mövcuddur. Mənimsənildikdə +50 xal verir və kombo çarpanını sürətləndirir.",
+      stats: "+50 Xal • 9.5s Ömür • Nadir"
+    },
+    entity_flux: {
+      name: "Cryo Flux",
+      sub: "Kryo Prizması • Zaman",
+      desc: "6 saniyə zamanı 40% yavaşladır; dar keçidlərdə cərrahi manevrlər etməyə imkan verir.",
+      stats: "6s Donma • Zaman Yavaşlaması • Xüsusi"
+    },
+    entity_magnet: {
+      name: "Quantum Magnet",
+      sub: "Qravitasiya Dipolu • Cəzb",
+      desc: "7 saniyə ərzində 7 xana radiusundakı bütün zərrələri ilanın başına doğru cəzb edir.",
+      stats: "7s Müddət • 7 Xana Radius • Xüsusi"
+    },
+    entity_ghost: {
+      name: "Spectral Void",
+      sub: "Spektral Faza • Kvant",
+      desc: "6.5 saniyə ilanı fazadan çıxarır; divarların və öz quyruğunun içindən toxunmadan keçir.",
+      stats: "6.5s Toxunulmazlıq • Faza Keçidi • Əfsanəvi"
+    },
+    entity_hazard: {
+      name: "Monolith Pylon",
+      sub: "Qara Monolit • Maneə",
+      desc: "Tələlər rejimində lazer pilonları. Dəymək ölümlə nəticələnir (yalnız Spektral Fazada keçilə bilər).",
+      stats: "Ölümlü Təmas • Lazer Sərhədi • Maneə"
+    },
+    // Clean achievement badges
+    ach_first_bite: { title: "İlk Zərrə", desc: "İlk kvant zərrəsini mənimsə" },
+    ach_score_100: { title: "Dəqiqlik 100", desc: "100 xal baryerini keç" },
+    ach_score_500: { title: "Kinetik Usta", desc: "500 xal baryerini keç" },
+    ach_score_1000: { title: "Mütləq Zirvə", desc: "1,000 xala çat" },
+    ach_len_25: { title: "Genişlənmə", desc: "25 vahid uzunluğa çat" },
+    ach_len_50: { title: "Nəhəng İpək", desc: "50 vahid uzunluğa çat" },
+    ach_combo_3: { title: "Ritm Axını", desc: "3x çarpan əldə et" },
+    ach_combo_5: { title: "Maksimal Takt", desc: "5x maksimum çarpana çat" },
+    ach_freeze: { title: "Sıfır Hərarət", desc: "Kryo kristalını mənimsə" },
+    ach_ghost: { title: "Kvant Boşluğu", desc: "Spektral faza ilə gövdədən keç" },
+    ach_turbo: { title: "Hiper Sürət", desc: "Turbo gücündən 5 dəfə istifadə et" }
+  },
+  en: {
+    title: "HIGGSFIELD // SLITHER",
+    subtitle: "Kinetic Minimalist Simulation",
+    score: "SCORE",
+    highScore: "BEST",
+    combo: "MULTIPLIER",
+    length: "LENGTH",
+    boost: "TURBO",
+    classic: "Classic",
+    portal: "Portal",
+    hazards: "Monoliths",
+    frenzy: "Time Attack (60s)",
+    mode: "Mode",
+    theme: "Palette",
+    difficulty: "Pacing",
+    diffEasy: "Calm",
+    diffNormal: "Standard",
+    diffHard: "Strict",
+    play: "INITIALIZE",
+    resume: "RESUME",
+    restart: "RETRY",
+    mainMenu: "MENU",
+    settings: "Preferences",
+    achievements: "Achievements",
+    sound: "Tactile Audio",
+    music: "Generative Ambient",
+    paused: "PAUSED",
+    gameOver: "SESSION CONCLUDED",
+    newRecord: "NEW PERSONAL BEST",
+    foodEaten: "Motes Absorbed",
+    maxCombo: "Peak Multiplier",
+    survivalTime: "Duration",
+    howToPlay: "[WASD / Arrows] to steer. [Space] Turbo. [P] Pause.",
+    touchTip: "Swipe or use subtle touch controls.",
+    achUnlocked: "Milestone Reached",
+    powerupSpeed: "VELOCITY SURGE",
+    powerupFreeze: "CRYO FLUX",
+    powerupMagnet: "QUANTUM MAGNET",
+    powerupGhost: "SPECTRAL PHASE",
+    close: "Dismiss",
+    menuStart: "INITIALIZE EXPEDITION",
+    systemOnline: "SYSTEM ONLINE",
+    pressToCommence: "PRESS [SPACE] TO COMMENCE",
+    codex: "Entities",
+    codexTitle: "QUANTUM CODEX // ENTITIES",
+    codexSubtitle: "Properties and kinetic behaviors of arena entities",
+    entity_core: {
+      name: "Luminous Pearl",
+      sub: "Quantum Pearl • Core",
+      desc: "Expands length by 1, grants +10 base score, and maintains active multiplier chains.",
+      stats: "+10 Score • Infinite Life • Common"
+    },
+    entity_solar: {
+      name: "Solar Singularity",
+      sub: "Amber Pulsar • High-Yield",
+      desc: "Transient entity. Grants +50 score and accelerates your active multiplier bar.",
+      stats: "+50 Score • 9.5s Life • Rare"
+    },
+    entity_flux: {
+      name: "Cryo Flux",
+      sub: "Frost Prism • Temporal",
+      desc: "Dilates time by 40% for 6s. Enables surgical navigation through congested corridors.",
+      stats: "6s Duration • Temporal Slow • Utility"
+    },
+    entity_magnet: {
+      name: "Quantum Magnet",
+      sub: "Gravitational Dipole • Pull",
+      desc: "Draws all entities within a 7-cell radius directly into the snake head for 7s.",
+      stats: "7s Field • 7-Cell Pull • Utility"
+    },
+    entity_ghost: {
+      name: "Spectral Void",
+      sub: "Phase Aperture • Exotic",
+      desc: "Phases your mass for 6.5s, allowing effortless passage through walls and self body.",
+      stats: "6.5s Intangible • Phase Shift • Exotic"
+    },
+    entity_hazard: {
+      name: "Monolith Pylon",
+      sub: "Obsidian Pylon • Hazard",
+      desc: "Dense monolithic pillars with active laser boundaries. Fatal collision unless phased.",
+      stats: "Lethal Collision • Laser Boundary • Barrier"
+    },
+    ach_first_bite: { title: "First Mote", desc: "Absorb your initial quantum mote" },
+    ach_score_100: { title: "Precision 100", desc: "Cross the 100-point threshold" },
+    ach_score_500: { title: "Kinetic Master", desc: "Cross the 500-point threshold" },
+    ach_score_1000: { title: "Singularity", desc: "Reach 1,000 points" },
+    ach_len_25: { title: "Extension", desc: "Reach a length of 25" },
+    ach_len_50: { title: "Colossus", desc: "Reach a length of 50" },
+    ach_combo_3: { title: "Cadence", desc: "Sustain a 3x multiplier" },
+    ach_combo_5: { title: "Peak Flow", desc: "Reach the 5x max multiplier" },
+    ach_freeze: { title: "Absolute Zero", desc: "Absorb a Cryo Flux crystal" },
+    ach_ghost: { title: "Quantum Tunnel", desc: "Phase through tail with Spectral power" },
+    ach_turbo: { title: "Hypersonic", desc: "Activate Turbo 5 times" }
+  }
+};
+
+// Studio Refined Palettes
+const THEMES = {
+  obsidian: {
+    id: 'obsidian',
+    name: 'Obsidian Studio',
+    bg: '#070709',
+    grid: 'rgba(255, 255, 255, 0.035)',
+    primary: '#f4f4f5',
+    accent: '#f59e0b',
+    snakeHead: '#ffffff',
+    snakeBodyStart: 'rgba(255, 255, 255, 0.95)',
+    snakeBodyEnd: 'rgba(161, 161, 170, 0.45)',
+    boundary: 'rgba(255, 255, 255, 0.12)'
+  },
+  glacier: {
+    id: 'glacier',
+    name: 'Glacier Blue',
+    bg: '#050a0f',
+    grid: 'rgba(56, 189, 248, 0.035)',
+    primary: '#38bdf8',
+    accent: '#7dd3fc',
+    snakeHead: '#e0f2fe',
+    snakeBodyStart: 'rgba(56, 189, 248, 0.95)',
+    snakeBodyEnd: 'rgba(14, 116, 144, 0.45)',
+    boundary: 'rgba(56, 189, 248, 0.18)'
+  },
+  aurora: {
+    id: 'aurora',
+    name: 'Emerald Jade',
+    bg: '#050d09',
+    grid: 'rgba(16, 185, 129, 0.035)',
+    primary: '#10b981',
+    accent: '#6ee7b7',
+    snakeHead: '#ecfdf5',
+    snakeBodyStart: 'rgba(16, 185, 129, 0.95)',
+    snakeBodyEnd: 'rgba(4, 120, 87, 0.45)',
+    boundary: 'rgba(16, 185, 129, 0.18)'
+  },
+  amethyst: {
+    id: 'amethyst',
+    name: 'Velvet Violet',
+    bg: '#090510',
+    grid: 'rgba(168, 85, 247, 0.035)',
+    primary: '#a855f7',
+    accent: '#e879f9',
+    snakeHead: '#faf5ff',
+    snakeBodyStart: 'rgba(168, 85, 247, 0.95)',
+    snakeBodyEnd: 'rgba(107, 33, 168, 0.45)',
+    boundary: 'rgba(168, 85, 247, 0.18)'
+  },
+  monochrome: {
+    id: 'monochrome',
+    name: 'Pure Titanium',
+    bg: '#000000',
+    grid: 'rgba(255, 255, 255, 0.04)',
+    primary: '#ffffff',
+    accent: '#ffffff',
+    snakeHead: '#ffffff',
+    snakeBodyStart: 'rgba(255, 255, 255, 0.9)',
+    snakeBodyEnd: 'rgba(113, 113, 122, 0.35)',
+    boundary: 'rgba(255, 255, 255, 0.15)'
+  }
+};
+
+class CyberSnakeGame {
+  constructor() {
+    this.canvas = document.getElementById('game-canvas');
+    this.ctx = this.canvas.getContext('2d', { alpha: false });
+    this.particles = new ParticleSystem();
+
+    // High precision grid
+    this.gridWidth = 26;
+    this.gridHeight = 26;
+    this.cellSize = 24;
+    this.dpr = window.devicePixelRatio || 1;
+
+    // Ambient start backdrop
+    const startX = Math.floor(this.gridWidth / 2);
+    const startY = Math.floor(this.gridHeight / 2);
+    this.snake = [
+      { x: startX, y: startY },
+      { x: startX - 1, y: startY },
+      { x: startX - 2, y: startY },
+      { x: startX - 3, y: startY }
+    ];
+    this.foods = [
+      { x: startX + 5, y: startY, type: 'core', lifetime: Infinity, age: 0 }
+    ];
+
+    // State
+    this.state = 'START';
+    this.lang = 'az';
+    this.themeKey = 'obsidian';
+    this.theme = THEMES[this.themeKey];
+    this.mode = 'classic';
+    this.difficulty = 'normal';
+
+    // Timing & Physics
+    this.lastTime = 0;
+    this.accumulatedTime = 0;
+    this.baseStepInterval = 0.115;
+    this.stepInterval = 0.115;
+
+    this.dir = { x: 1, y: 0 };
+    this.inputQueue = [];
+    this.headAngle = 0;
+    this.targetHeadAngle = 0;
+    this.prevSnake = this.snake.map(s => ({ x: s.x, y: s.y }));
+
+    // Entities
+    this.hazards = [];
+
+    // Metrics
+    this.score = 0;
+    this.highScore = 0;
+    this.foodEatenCount = 0;
+    this.startTime = 0;
+    this.elapsedGameTime = 0;
+    this.frenzyRemainingTime = 60;
+
+    // Multiplier
+    this.combo = 1;
+    this.comboTimer = 0;
+    this.comboDuration = 3.6;
+    this.maxSessionCombo = 1;
+
+    // Turbo Energy
+    this.isBoosting = false;
+    this.boostEnergy = 100;
+    this.maxBoostEnergy = 100;
+    this.boostUsesCount = 0;
+
+    // Active powerups
+    this.activePowerups = { speed: 0, freeze: 0, magnet: 0, ghost: 0 };
+    this.unlockedAchievements = new Set();
+
+    // Video Game Menu Console Navigation
+    this.menuIndex = 0;
+    this.modesList = ['classic', 'portal', 'hazards', 'frenzy'];
+    this.diffsList = ['easy', 'normal', 'hard'];
+
+    // Attract Mode AI Snake
+    this.aiAccumulated = 0;
+    this.aiStepInterval = 0.13;
+
+    this.init();
+  }
+
+  init() {
+    this.loadStorage();
+    this.resizeCanvas();
+    this.bindEvents();
+    this.updateLanguageUI();
+    this.applyTheme(this.themeKey);
+    this.renderStartScreenGrid();
+
+    requestAnimationFrame((t) => this.loop(t));
+  }
+
+  loadStorage() {
+    try {
+      const savedScore = localStorage.getItem('higgs_slither_high');
+      if (savedScore) this.highScore = parseInt(savedScore, 10) || 0;
+
+      const savedTheme = localStorage.getItem('higgs_slither_theme');
+      if (savedTheme && THEMES[savedTheme]) this.themeKey = savedTheme;
+      else this.themeKey = 'obsidian';
+
+      const savedLang = localStorage.getItem('higgs_slither_lang');
+      if (savedLang && I18N[savedLang]) this.lang = savedLang;
+
+      const savedAchs = localStorage.getItem('higgs_slither_ach');
+      if (savedAchs) {
+        JSON.parse(savedAchs).forEach(id => this.unlockedAchievements.add(id));
+      }
+    } catch (e) {}
+  }
+
+  saveStorage() {
+    try {
+      localStorage.setItem('higgs_slither_high', this.highScore.toString());
+      localStorage.setItem('higgs_slither_theme', this.themeKey);
+      localStorage.setItem('higgs_slither_lang', this.lang);
+      localStorage.setItem('higgs_slither_ach', JSON.stringify([...this.unlockedAchievements]));
+    } catch (e) {}
+  }
+
+  resizeCanvas() {
+    const container = document.getElementById('canvas-wrapper');
+    const width = (container && container.clientWidth) ? container.clientWidth : (window.innerWidth || 800);
+    const height = (container && container.clientHeight) ? container.clientHeight : (window.innerHeight || 800);
+
+    // Expansive viewport sizing: fills modern desktop & laptop screens comfortably
+    const minDim = Math.min(width * 0.96, height * 0.94);
+    const targetSize = Math.max(300, Math.min(1350, minDim));
+
+    this.canvas.width = targetSize * this.dpr;
+    this.canvas.height = targetSize * this.dpr;
+
+    this.canvas.style.width = `${targetSize}px`;
+    this.canvas.style.height = `${targetSize}px`;
+
+    document.documentElement.style.setProperty('--canvas-size', `${targetSize}px`);
+
+    this.cellSize = (targetSize * this.dpr) / this.gridWidth;
+  }
+
+  applyTheme(themeKey) {
+    if (!THEMES[themeKey]) themeKey = 'obsidian';
+    this.themeKey = themeKey;
+    this.theme = THEMES[themeKey];
+    document.documentElement.style.setProperty('--bg-color', this.theme.bg);
+    document.documentElement.style.setProperty('--accent', this.theme.accent);
+    document.documentElement.style.setProperty('--primary', this.theme.primary);
+    this.saveStorage();
+  }
+
+  setLanguage(lang) {
+    if (!I18N[lang]) return;
+    this.lang = lang;
+    this.saveStorage();
+    this.updateLanguageUI();
+  }
+
+  updateLanguageUI() {
+    const t = I18N[this.lang];
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const key = el.getAttribute('data-i18n');
+      if (t[key]) el.textContent = t[key];
+    });
+
+    document.querySelectorAll('.lang-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.lang === this.lang);
+    });
+
+    document.querySelectorAll('.theme-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.theme === this.themeKey);
+    });
+
+    document.getElementById('hud-high-score').textContent = this.formatNumber(this.highScore);
+    this.updateMenuUI();
+  }
+
+  // --- VIDEO GAME MENU CONSOLE CONTROLS ---
+
+  navigateMenu(delta) {
+    window.soundEngine.playMenuMove();
+    const count = 7;
+    this.menuIndex = (this.menuIndex + delta + count) % count;
+    this.updateMenuUI();
+  }
+
+  cycleMode(delta) {
+    window.soundEngine.playTactileClick();
+    const idx = this.modesList.indexOf(this.mode);
+    const newIdx = (idx + delta + this.modesList.length) % this.modesList.length;
+    this.mode = this.modesList[newIdx];
+    this.updateMenuUI();
+  }
+
+  cycleDifficulty(delta) {
+    window.soundEngine.playTactileClick();
+    const idx = this.diffsList.indexOf(this.difficulty);
+    const newIdx = (idx + delta + this.diffsList.length) % this.diffsList.length;
+    this.difficulty = this.diffsList[newIdx];
+    this.updateMenuUI();
+  }
+
+  executeMenuAction() {
+    window.soundEngine.playMenuSelect();
+    switch (this.menuIndex) {
+      case 0: // BAŞLA
+        this.startGame();
+        break;
+      case 1: // REJİM
+        this.cycleMode(1);
+        break;
+      case 2: // DİNAMİKA
+        this.cycleDifficulty(1);
+        break;
+      case 3: // KODEX
+        this.showCodexModal();
+        break;
+      case 4: // NAİLİYYƏTLƏR
+        this.showAchievementsModal();
+        break;
+      case 5: // TƏNZİMLƏMƏLƏR
+        this.showModal('settings-modal');
+        break;
+      case 6: // FULLSCREEN
+        this.toggleFullscreen();
+        break;
+    }
+  }
+
+  updateMenuUI() {
+    const items = document.querySelectorAll('.command-menu-item');
+    items.forEach((item, idx) => {
+      item.classList.toggle('active', idx === this.menuIndex);
+    });
+
+    const t = I18N[this.lang];
+    const modeValEl = document.getElementById('menu-mode-val');
+    if (modeValEl && t && t[this.mode]) {
+      modeValEl.textContent = t[this.mode];
+    }
+
+    const diffValEl = document.getElementById('menu-diff-val');
+    const diffKeys = { easy: 'diffEasy', normal: 'diffNormal', hard: 'diffHard' };
+    if (diffValEl && t && t[diffKeys[this.difficulty]]) {
+      diffValEl.textContent = t[diffKeys[this.difficulty]];
+    }
+
+    const frenzyWrap = document.getElementById('frenzy-timer-wrap');
+    if (frenzyWrap) frenzyWrap.classList.toggle('hidden', this.mode !== 'frenzy');
+  }
+
+  // --- ATTRACT MODE: LIVING AUTONOMOUS AI SLITHER ---
+
+  updateAISnake(dt) {
+    this.aiAccumulated += dt;
+    this.elapsedGameTime += dt;
+
+    const targetAngle = Math.atan2(this.dir.y, this.dir.x);
+    this.headAngle = this.lerpAngle(this.headAngle, targetAngle, Math.min(1.0, dt * 22));
+
+    if (this.aiAccumulated >= this.aiStepInterval) {
+      this.aiAccumulated -= this.aiStepInterval;
+      this.stepAISnake();
+    }
+  }
+
+  stepAISnake() {
+    if (this.snake.length === 0) return;
+    const head = this.snake[0];
+    const target = (this.foods && this.foods.length > 0)
+      ? this.foods[0]
+      : { x: Math.floor(this.gridWidth / 2), y: Math.floor(this.gridHeight / 2) };
+
+    const candidates = [
+      { x: 1, y: 0 },
+      { x: -1, y: 0 },
+      { x: 0, y: 1 },
+      { x: 0, y: -1 }
+    ];
+
+    const validMoves = candidates.filter(m => !(m.x === -this.dir.x && m.y === -this.dir.y));
+
+    let bestMove = validMoves[0];
+    let bestDist = Infinity;
+
+    for (let m of validMoves) {
+      let nx = head.x + m.x;
+      let ny = head.y + m.y;
+
+      if (this.mode === 'portal') {
+        if (nx < 0) nx = this.gridWidth - 1;
+        else if (nx >= this.gridWidth) nx = 0;
+        if (ny < 0) ny = this.gridHeight - 1;
+        else if (ny >= this.gridHeight) ny = 0;
+      } else {
+        if (nx < 0 || nx >= this.gridWidth || ny < 0 || ny >= this.gridHeight) continue;
+      }
+
+      let selfHit = false;
+      for (let i = 0; i < this.snake.length - 1; i++) {
+        if (this.snake[i].x === nx && this.snake[i].y === ny) {
+          selfHit = true;
+          break;
+        }
+      }
+      if (selfHit) continue;
+
+      const dist = Math.abs(target.x - nx) + Math.abs(target.y - ny);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestMove = m;
+      }
+    }
+
+    if (bestMove) this.dir = bestMove;
+
+    this.prevSnake = this.snake.map(s => ({ x: s.x, y: s.y }));
+    this.targetHeadAngle = Math.atan2(this.dir.y, this.dir.x);
+
+    let newHead = { x: head.x + this.dir.x, y: head.y + this.dir.y };
+    if (this.mode === 'portal') {
+      if (newHead.x < 0) newHead.x = this.gridWidth - 1;
+      else if (newHead.x >= this.gridWidth) newHead.x = 0;
+      if (newHead.y < 0) newHead.y = this.gridHeight - 1;
+      else if (newHead.y >= this.gridHeight) newHead.y = 0;
+    } else {
+      if (newHead.x < 0 || newHead.x >= this.gridWidth || newHead.y < 0 || newHead.y >= this.gridHeight) {
+        this.resetAISnake();
+        return;
+      }
+    }
+
+    this.snake.unshift(newHead);
+
+    let eatenIdx = -1;
+    for (let i = 0; i < this.foods.length; i++) {
+      if (this.foods[i].x === newHead.x && this.foods[i].y === newHead.y) {
+        eatenIdx = i;
+        break;
+      }
+    }
+
+    if (eatenIdx !== -1) {
+      const f = this.foods.splice(eatenIdx, 1)[0];
+      const cellPx = this.cellSize;
+      this.particles.spawnFoodBurst((f.x + 0.5) * cellPx, (f.y + 0.5) * cellPx, '#ffffff', 14, 0.8);
+      this.spawnFood('core');
+      if (this.snake.length > 8) this.snake.pop();
+    } else {
+      this.snake.pop();
+    }
+  }
+
+  resetAISnake() {
+    const cx = Math.floor(this.gridWidth / 2);
+    const cy = Math.floor(this.gridHeight / 2);
+    this.dir = { x: 1, y: 0 };
+    this.snake = [
+      { x: cx, y: cy },
+      { x: cx - 1, y: cy },
+      { x: cx - 2, y: cy },
+      { x: cx - 3, y: cy }
+    ];
+    this.prevSnake = this.snake.map(s => ({ x: s.x, y: s.y }));
+  }
+
+  formatNumber(num) {
+    return num.toString().padStart(3, '0');
+  }
+
+  startGame() {
+    window.soundEngine.ensureContext();
+    window.soundEngine.playGameStart();
+    window.soundEngine.startAmbient();
+
+    this.state = 'PLAYING';
+    this.score = 0;
+    this.foodEatenCount = 0;
+    this.combo = 1;
+    this.comboTimer = 0;
+    this.maxSessionCombo = 1;
+    this.boostEnergy = this.maxBoostEnergy;
+    this.boostUsesCount = 0;
+    this.elapsedGameTime = 0;
+    this.startTime = performance.now();
+    this.frenzyRemainingTime = 60;
+
+    this.activePowerups = { speed: 0, freeze: 0, magnet: 0, ghost: 0 };
+
+    if (this.difficulty === 'easy') this.baseStepInterval = 0.14;
+    else if (this.difficulty === 'hard') this.baseStepInterval = 0.09;
+    else this.baseStepInterval = 0.115;
+
+    this.stepInterval = this.baseStepInterval;
+    this.accumulatedTime = 0;
+    this.lastTime = performance.now();
+
+    const startX = Math.floor(this.gridWidth / 2);
+    const startY = Math.floor(this.gridHeight / 2);
+
+    this.dir = { x: 1, y: 0 };
+    this.inputQueue = [];
+    this.headAngle = Math.atan2(this.dir.y, this.dir.x);
+    this.targetHeadAngle = this.headAngle;
+
+    this.snake = [
+      { x: startX, y: startY },
+      { x: startX - 1, y: startY },
+      { x: startX - 2, y: startY },
+      { x: startX - 3, y: startY }
+    ];
+    this.prevSnake = this.snake.map(s => ({ x: s.x, y: s.y }));
+
+    this.foods = [];
+    this.hazards = [];
+    this.particles.reset();
+
+    // Materialization birth shockwave at center
+    const cellPx = this.cellSize;
+    const pxX = (startX + 0.5) * cellPx;
+    const pxY = (startY + 0.5) * cellPx;
+    this.particles.spawnShockwave(pxX, pxY, '#ffffff', 55, 0.45);
+    this.particles.spawnFoodBurst(pxX, pxY, this.theme.primary, 22, 1.2);
+
+    if (this.mode === 'hazards') this.generateHazards();
+
+    this.spawnFood('core');
+    if (this.mode === 'frenzy') {
+      this.spawnFood('core');
+      this.spawnFood('solar');
+    }
+
+    this.updateHUD();
+
+    // Hide all modals immediately
+    document.querySelectorAll('.game-modal').forEach(m => {
+      m.classList.add('hidden');
+      m.style.transform = '';
+      m.style.opacity = '';
+    });
+    const hud = document.getElementById('hud');
+    if (hud) hud.classList.remove('hidden');
+  }
+
+  generateHazards() {
+    this.hazards = [];
+    const center = Math.floor(this.gridWidth / 2);
+
+    const positions = [
+      { x: 6, y: 6 }, { x: 7, y: 6 }, { x: 6, y: 7 },
+      { x: this.gridWidth - 7, y: 6 }, { x: this.gridWidth - 8, y: 6 }, { x: this.gridWidth - 7, y: 7 },
+      { x: 6, y: this.gridHeight - 7 }, { x: 7, y: this.gridHeight - 7 }, { x: 6, y: this.gridHeight - 8 },
+      { x: this.gridWidth - 7, y: this.gridHeight - 7 }, { x: this.gridWidth - 8, y: this.gridHeight - 7 }, { x: this.gridWidth - 7, y: this.gridHeight - 8 },
+      { x: center, y: 7 }, { x: center, y: this.gridHeight - 8 }
+    ];
+
+    positions.forEach(p => {
+      this.hazards.push({ x: p.x, y: p.y, phase: Math.random() * Math.PI * 2 });
+    });
+  }
+
+  spawnFood(type = null) {
+    if (!type) {
+      const rand = Math.random();
+      if (rand < 0.65) type = 'core';
+      else if (rand < 0.78) type = 'solar';
+      else if (rand < 0.86) type = 'flux';
+      else if (rand < 0.93) type = 'magnet';
+      else type = 'ghost';
+    }
+
+    let pos = this.getRandomEmptyCell();
+    if (!pos) return;
+
+    this.foods.push({
+      x: pos.x,
+      y: pos.y,
+      type,
+      lifetime: (type === 'core') ? Infinity : 9.5,
+      age: 0,
+      entryDuration: 0.45
+    });
+
+    // Kinetic birth ripple
+    const cellPx = this.cellSize;
+    const pxX = (pos.x + 0.5) * cellPx;
+    const pxY = (pos.y + 0.5) * cellPx;
+    const color = type === 'solar' ? '#f59e0b' : (type === 'flux' ? '#38bdf8' : (type === 'magnet' ? '#a855f7' : (type === 'ghost' ? 'rgba(255,255,255,0.7)' : '#ffffff')));
+    this.particles.spawnShockwave(pxX, pxY, color, 28, 0.35);
+  }
+
+  getRandomEmptyCell() {
+    const occupied = new Set();
+    this.snake.forEach(seg => occupied.add(`${seg.x},${seg.y}`));
+    this.foods.forEach(f => occupied.add(`${f.x},${f.y}`));
+    this.hazards.forEach(h => occupied.add(`${h.x},${h.y}`));
+
+    const available = [];
+    for (let x = 1; x < this.gridWidth - 1; x++) {
+      for (let y = 1; y < this.gridHeight - 1; y++) {
+        if (!occupied.has(`${x},${y}`)) {
+          available.push({ x, y });
+        }
+      }
+    }
+
+    if (available.length === 0) return null;
+    return available[Math.floor(Math.random() * available.length)];
+  }
+
+  handleInput(dx, dy) {
+    if (this.state !== 'PLAYING') return;
+
+    const lastDir = this.inputQueue.length > 0 
+      ? this.inputQueue[this.inputQueue.length - 1] 
+      : this.dir;
+
+    if (dx !== 0 && dx === -lastDir.x) return;
+    if (dy !== 0 && dy === -lastDir.y) return;
+    if (dx === lastDir.x && dy === lastDir.y) return;
+
+    if (this.inputQueue.length < 2) {
+      this.inputQueue.push({ x: dx, y: dy });
+      window.soundEngine.playTactileClick();
+    }
+  }
+
+  setTurbo(active) {
+    if (active && this.boostEnergy > 10) {
+      if (!this.isBoosting) {
+        window.soundEngine.playTurbo();
+        this.boostUsesCount++;
+        if (this.boostUsesCount >= 5) this.unlockAchievement('ach_turbo');
+      }
+      this.isBoosting = true;
+    } else {
+      this.isBoosting = false;
+    }
+  }
+
+  togglePause() {
+    if (this.state === 'PLAYING') {
+      this.state = 'PAUSED';
+      window.soundEngine.playTactileClick();
+      document.getElementById('pause-modal').classList.remove('hidden');
+    } else if (this.state === 'PAUSED') {
+      this.state = 'PLAYING';
+      window.soundEngine.playTactileClick();
+      document.getElementById('pause-modal').classList.add('hidden');
+      this.lastTime = performance.now();
+    }
+  }
+
+  // Shortest arc angle interpolation
+  lerpAngle(a, b, t) {
+    let diff = (b - a) % (Math.PI * 2);
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    if (diff > Math.PI) diff -= Math.PI * 2;
+    return a + diff * t;
+  }
+
+  // Sub-pixel position interpolation with portal edge handling
+  getWrappedInterpolation(from, to, progress, gridW, gridH) {
+    if (!from || !to) return to || from || { x: 0, y: 0 };
+    let dx = to.x - from.x;
+    if (dx > gridW / 2) dx -= gridW;
+    else if (dx < -gridW / 2) dx += gridW;
+
+    let dy = to.y - from.y;
+    if (dy > gridH / 2) dy -= gridH;
+    else if (dy < -gridH / 2) dy += gridH;
+
+    let x = from.x + dx * progress;
+    let y = from.y + dy * progress;
+
+    if (x < 0) x += gridW;
+    if (x >= gridW) x -= gridW;
+    if (y < 0) y += gridH;
+    if (y >= gridH) y -= gridH;
+
+    return { x, y };
+  }
+
+  step() {
+    if (this.inputQueue.length > 0) {
+      this.dir = this.inputQueue.shift();
+    }
+
+    // Snapshot previous positions for 60/120 FPS sub-pixel kinetic interpolation
+    this.prevSnake = this.snake.map(s => ({ x: s.x, y: s.y }));
+    this.targetHeadAngle = Math.atan2(this.dir.y, this.dir.x);
+
+    const head = this.snake[0];
+    let newHead = { x: head.x + this.dir.x, y: head.y + this.dir.y };
+
+    // Portal or Wall Bounds
+    if (this.mode === 'portal') {
+      if (newHead.x < 0) newHead.x = this.gridWidth - 1;
+      else if (newHead.x >= this.gridWidth) newHead.x = 0;
+      if (newHead.y < 0) newHead.y = this.gridHeight - 1;
+      else if (newHead.y >= this.gridHeight) newHead.y = 0;
+    } else {
+      if (newHead.x < 0 || newHead.x >= this.gridWidth || newHead.y < 0 || newHead.y >= this.gridHeight) {
+        if (this.activePowerups.ghost <= 0) {
+          this.triggerDeath('wall');
+          return;
+        } else {
+          if (newHead.x < 0) newHead.x = this.gridWidth - 1;
+          else if (newHead.x >= this.gridWidth) newHead.x = 0;
+          if (newHead.y < 0) newHead.y = this.gridHeight - 1;
+          else if (newHead.y >= this.gridHeight) newHead.y = 0;
+        }
+      }
+    }
+
+    // Hazard Monoliths
+    if (this.hazards.length > 0 && this.activePowerups.ghost <= 0) {
+      for (let h of this.hazards) {
+        if (h.x === newHead.x && h.y === newHead.y) {
+          this.triggerDeath('hazard');
+          return;
+        }
+      }
+    }
+
+    // Self-intersection
+    if (this.activePowerups.ghost <= 0) {
+      for (let i = 0; i < this.snake.length - 1; i++) {
+        if (this.snake[i].x === newHead.x && this.snake[i].y === newHead.y) {
+          this.triggerDeath('self');
+          return;
+        }
+      }
+    } else {
+      for (let i = 0; i < this.snake.length; i++) {
+        if (this.snake[i].x === newHead.x && this.snake[i].y === newHead.y) {
+          this.unlockAchievement('ach_ghost');
+          break;
+        }
+      }
+    }
+
+    this.snake.unshift(newHead);
+
+    let eatenIdx = -1;
+    for (let i = 0; i < this.foods.length; i++) {
+      if (this.foods[i].x === newHead.x && this.foods[i].y === newHead.y) {
+        eatenIdx = i;
+        break;
+      }
+    }
+
+    if (eatenIdx !== -1) {
+      const food = this.foods.splice(eatenIdx, 1)[0];
+      this.handleEatFood(food);
+    } else {
+      this.snake.pop();
+    }
+
+    if (this.isBoosting) {
+      const cellPx = this.cellSize;
+      const headPxX = (newHead.x + 0.5) * cellPx;
+      const headPxY = (newHead.y + 0.5) * cellPx;
+      this.particles.spawnSpeedTrail(headPxX, headPxY, this.theme.primary);
+    }
+  }
+
+  handleEatFood(food) {
+    this.foodEatenCount++;
+    this.unlockAchievement('ach_first_bite');
+
+    const cellPx = this.cellSize;
+    const pxX = (food.x + 0.5) * cellPx;
+    const pxY = (food.y + 0.5) * cellPx;
+
+    this.comboTimer = this.comboDuration;
+    this.combo = Math.min(5, this.combo + 1);
+    if (this.combo > this.maxSessionCombo) {
+      this.maxSessionCombo = this.combo;
+      if (this.combo >= 3) this.unlockAchievement('ach_combo_3');
+      if (this.combo >= 5) this.unlockAchievement('ach_combo_5');
+    }
+
+    let basePts = 10;
+    let particleColor = '#ffffff';
+    let label = `+${basePts * this.combo}`;
+
+    switch (food.type) {
+      case 'core':
+        basePts = 10;
+        particleColor = this.theme.primary;
+        window.soundEngine.playEat(this.combo);
+        break;
+
+      case 'solar':
+        basePts = 50;
+        particleColor = '#f59e0b';
+        window.soundEngine.playSuperEat();
+        label = `+${basePts * this.combo}`;
+        this.particles.addTrauma(0.12);
+        break;
+
+      case 'flux':
+        basePts = 20;
+        particleColor = '#38bdf8';
+        this.activePowerups.freeze = 6.0;
+        window.soundEngine.playPowerup('flux');
+        label = I18N[this.lang].powerupFreeze;
+        this.unlockAchievement('ach_freeze');
+        this.particles.addTrauma(0.12);
+        break;
+
+      case 'magnet':
+        basePts = 25;
+        particleColor = '#a855f7';
+        this.activePowerups.magnet = 7.0;
+        window.soundEngine.playPowerup('magnet');
+        label = I18N[this.lang].powerupMagnet;
+        this.particles.addTrauma(0.12);
+        break;
+
+      case 'ghost':
+        basePts = 30;
+        particleColor = 'rgba(255, 255, 255, 0.85)';
+        this.activePowerups.ghost = 6.5;
+        window.soundEngine.playPowerup('ghost');
+        label = I18N[this.lang].powerupGhost;
+        this.particles.addTrauma(0.12);
+        break;
+    }
+
+    if (this.mode === 'frenzy') {
+      this.frenzyRemainingTime += 3.0;
+    }
+
+    const scoreAdd = basePts * this.combo * (this.activePowerups.speed > 0 ? 2 : 1);
+    this.score += scoreAdd;
+
+    if (this.score >= 100) this.unlockAchievement('ach_score_100');
+    if (this.score >= 500) this.unlockAchievement('ach_score_500');
+    if (this.score >= 1000) this.unlockAchievement('ach_score_1000');
+    if (this.snake.length >= 25) this.unlockAchievement('ach_len_25');
+    if (this.snake.length >= 50) this.unlockAchievement('ach_len_50');
+
+    this.particles.spawnFoodBurst(pxX, pxY, particleColor, 18, 1.0);
+    this.particles.spawnFloatingText(pxX, pxY - 12, label, particleColor, 12);
+
+    this.spawnFood('core');
+    if (Math.random() < 0.35 && this.foods.length < 3) {
+      this.spawnFood();
+    }
+
+    this.updateHUD();
+  }
+
+  triggerDeath(reason = 'wall') {
+    this.state = 'GAME_OVER';
+    window.soundEngine.playDeath();
+    this.particles.addTrauma(0.5);
+
+    const headPx = this.cellSize;
+    const pxX = (this.snake[0].x + 0.5) * headPx;
+    const pxY = (this.snake[0].y + 0.5) * headPx;
+
+    this.particles.spawnFoodBurst(pxX, pxY, '#ef4444', 36, 1.4);
+
+    const isNewHigh = this.score > this.highScore;
+    if (isNewHigh) {
+      this.highScore = this.score;
+      this.saveStorage();
+      this.particles.spawnConfetti(this.canvas.width, this.canvas.height);
+    }
+
+    setTimeout(() => {
+      this.showGameOverModal(isNewHigh);
+    }, 450);
+  }
+
+  showGameOverModal(isNewHigh) {
+    const modal = document.getElementById('game-over-modal');
+    modal.classList.remove('hidden');
+
+    document.getElementById('go-score').textContent = this.formatNumber(this.score);
+    document.getElementById('go-high').textContent = this.formatNumber(this.highScore);
+    document.getElementById('go-food').textContent = this.foodEatenCount;
+    document.getElementById('go-combo').textContent = `${this.maxSessionCombo}x`;
+
+    const elapsedSec = Math.floor((performance.now() - this.startTime) / 1000);
+    const mins = Math.floor(elapsedSec / 60);
+    const secs = elapsedSec % 60;
+    document.getElementById('go-time').textContent = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+
+    const newRecordBadge = document.getElementById('new-record-badge');
+    newRecordBadge.classList.toggle('hidden', !isNewHigh);
+  }
+
+  unlockAchievement(id) {
+    if (this.unlockedAchievements.has(id)) return;
+    this.unlockedAchievements.add(id);
+    this.saveStorage();
+    window.soundEngine.playAchievement();
+
+    const t = I18N[this.lang];
+    const data = t[id] || { title: id, desc: '' };
+
+    const toast = document.getElementById('achievement-toast');
+    document.getElementById('ach-title').textContent = data.title;
+    document.getElementById('ach-desc').textContent = data.desc;
+
+    toast.classList.remove('hidden');
+    toast.classList.add('show');
+
+    setTimeout(() => {
+      toast.classList.remove('show');
+      setTimeout(() => toast.classList.add('hidden'), 350);
+    }, 3200);
+  }
+
+  loop(timestamp) {
+    if (!this.lastTime) this.lastTime = timestamp;
+    const dt = Math.min(0.08, (timestamp - this.lastTime) / 1000);
+    this.lastTime = timestamp;
+
+    this.update(dt);
+    this.draw();
+
+    // Render live entity previews when codex modal is open
+    const codexModal = document.getElementById('codex-modal');
+    if (codexModal && !codexModal.classList.contains('hidden')) {
+      this.renderCodexPreviews(timestamp * 0.004);
+    }
+
+    requestAnimationFrame((t) => this.loop(t));
+  }
+
+  update(dt) {
+    this.particles.update(dt);
+
+    // Attract Mode: Living simulation while on the Main Menu
+    if (this.state === 'START') {
+      this.updateAISnake(dt);
+      return;
+    }
+
+    if (this.state !== 'PLAYING') return;
+
+    this.elapsedGameTime += dt;
+
+    if (this.mode === 'frenzy') {
+      this.frenzyRemainingTime -= dt;
+      if (this.frenzyRemainingTime <= 0) {
+        this.frenzyRemainingTime = 0;
+        this.triggerDeath('time');
+        return;
+      }
+      document.getElementById('frenzy-timer').textContent = `${Math.ceil(this.frenzyRemainingTime)}s`;
+    }
+
+    if (this.comboTimer > 0) {
+      this.comboTimer -= dt;
+      if (this.comboTimer <= 0) {
+        this.combo = 1;
+        this.comboTimer = 0;
+      }
+    }
+
+    if (this.isBoosting) {
+      this.boostEnergy = Math.max(0, this.boostEnergy - 45 * dt);
+      if (this.boostEnergy <= 0) this.isBoosting = false;
+    } else {
+      this.boostEnergy = Math.min(this.maxBoostEnergy, this.boostEnergy + 20 * dt);
+    }
+
+    for (let p in this.activePowerups) {
+      if (this.activePowerups[p] > 0) {
+        this.activePowerups[p] = Math.max(0, this.activePowerups[p] - dt);
+      }
+    }
+
+    // Magnet Physics
+    if (this.activePowerups.magnet > 0 && this.snake.length > 0) {
+      const head = this.snake[0];
+      for (let food of this.foods) {
+        const dx = head.x - food.x;
+        const dy = head.y - food.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist <= 7 && dist > 0.1) {
+          food.x += (dx / dist) * 2.8 * dt;
+          food.y += (dy / dist) * 2.8 * dt;
+          if (dist < 0.8) {
+            food.x = head.x;
+            food.y = head.y;
+          }
+        }
+      }
+    }
+
+    // Food lifecycle with graceful dissolution
+    for (let i = this.foods.length - 1; i >= 0; i--) {
+      const f = this.foods[i];
+      f.age += dt;
+      if (f.age > f.lifetime) {
+        const cellPx = this.cellSize;
+        const pxX = (f.x + 0.5) * cellPx;
+        const pxY = (f.y + 0.5) * cellPx;
+        const color = f.type === 'solar' ? '#f59e0b' : (f.type === 'flux' ? '#38bdf8' : (f.type === 'magnet' ? '#a855f7' : '#ffffff'));
+        this.particles.spawnEvaporate(pxX, pxY, color);
+
+        this.foods.splice(i, 1);
+        if (this.foods.length === 0) this.spawnFood('core');
+      }
+    }
+
+    let currentInterval = this.baseStepInterval;
+    if (this.isBoosting) currentInterval *= 0.54;
+    if (this.activePowerups.speed > 0) currentInterval *= 0.68;
+    if (this.activePowerups.freeze > 0) currentInterval *= 1.6;
+
+    // Smooth head orientation damping
+    const targetAngle = Math.atan2(this.dir.y, this.dir.x);
+    this.headAngle = this.lerpAngle(this.headAngle, targetAngle, Math.min(1.0, dt * 24));
+
+    this.accumulatedTime += dt;
+    if (this.accumulatedTime >= currentInterval) {
+      this.accumulatedTime -= currentInterval;
+      this.step();
+    }
+
+    this.updateHUD();
+  }
+
+  updateHUD() {
+    document.getElementById('hud-score').textContent = this.formatNumber(this.score);
+    document.getElementById('hud-high-score').textContent = this.formatNumber(this.highScore);
+    document.getElementById('hud-length').textContent = this.snake.length;
+
+    const comboFill = document.getElementById('combo-bar-fill');
+    const comboRatio = this.comboTimer / this.comboDuration;
+    comboFill.style.width = `${Math.max(0, Math.min(1, comboRatio)) * 100}%`;
+    document.getElementById('hud-combo-val').textContent = `${this.combo}x`;
+
+    const boostFill = document.getElementById('boost-bar-fill');
+    boostFill.style.width = `${(this.boostEnergy / this.maxBoostEnergy) * 100}%`;
+
+    const powerupBadge = document.getElementById('powerup-badge');
+    const activeList = Object.keys(this.activePowerups).filter(k => this.activePowerups[k] > 0);
+    if (activeList.length > 0) {
+      powerupBadge.classList.remove('hidden');
+      const first = activeList[0];
+      const secLeft = Math.ceil(this.activePowerups[first]);
+      powerupBadge.textContent = `${first.toUpperCase()} // ${secLeft}s`;
+    } else {
+      powerupBadge.classList.add('hidden');
+    }
+  }
+
+  // --- RENDER PIPELINE ---
+  draw() {
+    const ctx = this.ctx;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+
+    // Deep studio background
+    ctx.fillStyle = this.theme.bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const shake = this.particles.getShakeOffset();
+    ctx.save();
+    ctx.translate(shake.x, shake.y);
+    if (shake.rot !== 0) {
+      ctx.translate(w / 2, h / 2);
+      ctx.rotate(shake.rot);
+      ctx.translate(-w / 2, -h / 2);
+    }
+
+    // 1. Minimal Hairline Grid
+    this.drawGrid(ctx, w, h);
+
+    // 2. Monolith Hazards
+    this.drawHazards(ctx);
+
+    // 3. Procedural Luminous Motes
+    this.drawFoods(ctx);
+
+    // 4. Kinetic Snake Ribbon
+    if (this.snake.length > 0) {
+      this.drawSnake(ctx);
+    }
+
+    // 5. Particles & Light Rings
+    this.particles.draw(ctx);
+
+    // 6. Subtle Arena Perimeter
+    this.drawBoundaries(ctx, w, h);
+
+    ctx.restore();
+  }
+
+  drawGrid(ctx, w, h) {
+    const cell = this.cellSize;
+    ctx.save();
+    ctx.strokeStyle = this.theme.grid;
+    ctx.lineWidth = 1;
+
+    for (let x = 0; x <= this.gridWidth; x++) {
+      ctx.beginPath();
+      ctx.moveTo(x * cell, 0);
+      ctx.lineTo(x * cell, h);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= this.gridHeight; y++) {
+      ctx.beginPath();
+      ctx.moveTo(0, y * cell);
+      ctx.lineTo(w, y * cell);
+      ctx.stroke();
+    }
+
+    // Subtle edge vignette
+    const vignette = ctx.createRadialGradient(w / 2, h / 2, w * 0.35, w / 2, h / 2, w * 0.65);
+    vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vignette.addColorStop(1, 'rgba(0, 0, 0, 0.45)');
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.restore();
+  }
+
+  drawBoundaries(ctx, w, h) {
+    ctx.save();
+    if (this.mode === 'portal') {
+      ctx.setLineDash([4, 6]);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(1, 1, w - 2, h - 2);
+    } else {
+      ctx.strokeStyle = this.theme.boundary;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(1, 1, w - 2, h - 2);
+    }
+    ctx.restore();
+  }
+
+  drawHazards(ctx) {
+    if (this.hazards.length === 0) return;
+    const cell = this.cellSize;
+    const now = performance.now() * 0.003;
+
+    ctx.save();
+    for (let h of this.hazards) {
+      const pxX = h.x * cell;
+      const pxY = h.y * cell;
+      const pulse = 0.5 + Math.sin(now + h.phase) * 0.25;
+
+      // Dark obsidian monolith
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(pxX + 3, pxY + 3, cell - 6, cell - 6);
+
+      // Razor-thin warning border
+      ctx.strokeStyle = `rgba(239, 68, 68, ${pulse})`;
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(pxX + 3, pxY + 3, cell - 6, cell - 6);
+    }
+    ctx.restore();
+  }
+
+  // Mesmerizing Procedural Quantum Entities (Tactile Entry / Exit Physics & Proximity Tension)
+  drawFoods(ctx) {
+    const cell = this.cellSize;
+    const now = performance.now() * 0.004;
+
+    ctx.save();
+    for (let f of this.foods) {
+      const pxX = (f.x + 0.5) * cell;
+      const pxY = (f.y + 0.5) * cell;
+      const radius = cell * 0.38;
+
+      // 1. Kinetic Entry Elastic Scale
+      const entryDur = f.entryDuration || 0.45;
+      let entryScale = 1.0;
+      if (f.age < entryDur) {
+        const t = Math.max(0, Math.min(1.0, f.age / entryDur));
+        entryScale = Math.sin(-13 * (t + 1) * Math.PI * 0.5) * Math.pow(2, -10 * t) + 1;
+      }
+
+      // 2. Kinetic Exit / Dissolution Scale
+      let exitScale = 1.0;
+      let trembleX = 0;
+      let trembleY = 0;
+      if (f.lifetime < Infinity) {
+        const timeLeft = f.lifetime - f.age;
+        if (timeLeft < 0.75) {
+          const tExit = Math.max(0, timeLeft / 0.75);
+          exitScale = tExit * tExit; // Smooth quadratic shrink to singularity
+        } else if (timeLeft < 2.5) {
+          // Urgent harmonic micro-vibration
+          const urgency = 1.0 - (timeLeft - 0.75) / 1.75;
+          trembleX = Math.sin(now * 32 + f.x) * (urgency * 1.8);
+          trembleY = Math.cos(now * 28 + f.y) * (urgency * 1.8);
+        }
+      }
+
+      // 3. Dynamic Proximity Tension (Entity senses the approaching snake)
+      let leanX = 0;
+      let leanY = 0;
+      let proximity = 0;
+      if (this.snake && this.snake.length > 0) {
+        const head = this.snake[0];
+        const dx = head.x - f.x;
+        const dy = head.y - f.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 4.5 && dist > 0.05) {
+          proximity = 1.0 - (dist / 4.5);
+          leanX = (dx / dist) * (cell * 0.2 * proximity);
+          leanY = (dy / dist) * (cell * 0.2 * proximity);
+        }
+      }
+
+      // 4. Smooth Floating Vertical Bobbing
+      const bob = Math.sin(now * 3.8 + f.x * 2.2 + f.y * 1.8) * (cell * 0.065);
+      const totalScale = Math.max(0.01, entryScale * exitScale);
+
+      ctx.save();
+      ctx.translate(pxX + leanX + trembleX, pxY + leanY + bob + trembleY);
+      ctx.scale(totalScale, totalScale);
+
+      // --- 5. ENTITY ARTISTRY ---
+
+      if (f.type === 'core') {
+        // === LUMINOUS QUANTUM PEARL ===
+        const breath = 1.0 + Math.sin(now * 4.5) * 0.06 + proximity * 0.16;
+        ctx.scale(breath, breath);
+
+        // Radiant soft aura
+        const aura = ctx.createRadialGradient(0, 0, radius * 0.2, 0, 0, radius * 2.0);
+        aura.addColorStop(0, `rgba(255, 255, 255, ${0.4 + proximity * 0.4})`);
+        aura.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 2.0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pearl nucleus
+        const pearlGrad = ctx.createRadialGradient(-radius * 0.2, -radius * 0.2, 1, 0, 0, radius * 0.7);
+        pearlGrad.addColorStop(0, '#ffffff');
+        pearlGrad.addColorStop(0.7, '#f4f4f5');
+        pearlGrad.addColorStop(1, '#a1a1aa');
+        ctx.fillStyle = pearlGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Dual Orbiting Micro-Satellites
+        const sat1 = now * 3.2;
+        const sat1X = Math.cos(sat1) * (radius * 1.35);
+        const sat1Y = Math.sin(sat1) * (radius * 0.85);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(sat1X, sat1Y, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        const sat2 = -now * 2.4 + Math.PI;
+        const sat2X = Math.cos(sat2) * (radius * 0.95);
+        const sat2Y = Math.sin(sat2) * (radius * 1.45);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.beginPath();
+        ctx.arc(sat2X, sat2Y, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+
+      } else if (f.type === 'solar') {
+        // === SOLAR SINGULARITY (Amber Pulsar) ===
+        // Radiant solar heat aura
+        const solarAura = ctx.createRadialGradient(0, 0, radius * 0.3, 0, 0, radius * 2.2);
+        solarAura.addColorStop(0, 'rgba(245, 158, 11, 0.55)');
+        solarAura.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = solarAura;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 4 Spinning Solar Flare Rays
+        ctx.save();
+        ctx.rotate(now * 0.9);
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 4; i++) {
+          ctx.beginPath();
+          ctx.moveTo(0, -radius * 0.6);
+          ctx.lineTo(0, -radius * 1.5);
+          ctx.stroke();
+          ctx.rotate(Math.PI / 2);
+        }
+        ctx.restore();
+
+        // Counter-rotating accretion rings
+        ctx.save();
+        ctx.rotate(now * 1.5);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 1.15, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.save();
+        ctx.rotate(-now * 2.2);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([3, 5]);
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.85, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Incandescent core
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+
+      } else if (f.type === 'flux') {
+        // === CRYO FLUX (Faceted Frost Prism) ===
+        ctx.save();
+        ctx.rotate(now * 1.1);
+
+        const s = radius * 1.05;
+
+        // Outer crystal boundary
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.lineTo(s, 0);
+        ctx.lineTo(0, s);
+        ctx.lineTo(-s, 0);
+        ctx.closePath();
+        ctx.stroke();
+
+        // Internal crystal refraction facets
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.75)';
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.lineTo(0, s);
+        ctx.moveTo(-s, 0);
+        ctx.lineTo(s, 0);
+        ctx.stroke();
+
+        // 4 Vertex sparkle glints
+        const glint = (Math.sin(now * 8) + 1) * 0.5;
+        ctx.fillStyle = '#ffffff';
+        const vertices = [{ x: 0, y: -s }, { x: s, y: 0 }, { x: 0, y: s }, { x: -s, y: 0 }];
+        vertices.forEach(v => {
+          ctx.beginPath();
+          ctx.arc(v.x, v.y, 1.2 + glint * 1.0, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.restore();
+
+      } else if (f.type === 'magnet') {
+        // === QUANTUM MAGNET (Dual Attractor Dipole) ===
+        const orbitAngle = now * 2.8;
+        const d = radius * 0.72;
+        const poleAX = Math.cos(orbitAngle) * d;
+        const poleAY = Math.sin(orbitAngle) * d;
+        const poleBX = -poleAX;
+        const poleBY = -poleAY;
+
+        // Ambient magnetic flux loops
+        ctx.strokeStyle = 'rgba(168, 85, 247, 0.25)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, radius * 1.4, radius * 0.7, orbitAngle, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Dynamic electric plasma arc between poles
+        ctx.strokeStyle = '#e879f9';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(poleAX, poleAY);
+        const midJitterX = (Math.sin(now * 25) * 4);
+        const midJitterY = (Math.cos(now * 25) * 4);
+        ctx.lineTo(midJitterX, midJitterY);
+        ctx.lineTo(poleBX, poleBY);
+        ctx.stroke();
+
+        // Pole A
+        ctx.fillStyle = '#c084fc';
+        ctx.beginPath();
+        ctx.arc(poleAX, poleAY, radius * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pole B
+        ctx.fillStyle = '#a855f7';
+        ctx.beginPath();
+        ctx.arc(poleBX, poleBY, radius * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+
+      } else if (f.type === 'ghost') {
+        // === SPECTRAL VOID (Phase Aperture) ===
+        // Moiré phase rings
+        ctx.save();
+        ctx.rotate(now * 1.2);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([2, 5]);
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 1.15, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.save();
+        ctx.rotate(-now * 1.6);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.85, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Phase-shifting center singularity
+        const phaseAlpha = 0.4 + Math.sin(now * 6) * 0.3;
+        ctx.fillStyle = `rgba(255, 255, 255, ${phaseAlpha})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // 60/120 FPS Sub-Pixel Kinetic Snake Ribbon Rendering
+  drawSnake(ctx) {
+    const cell = this.cellSize;
+    const len = this.snake.length;
+
+    ctx.save();
+
+    if (this.activePowerups.ghost > 0) {
+      ctx.globalAlpha = 0.4 + Math.sin(performance.now() * 0.008) * 0.15;
+    }
+
+    // Sub-step progress (0.0 to 1.0)
+    let currentInterval = this.baseStepInterval;
+    if (this.isBoosting) currentInterval *= 0.54;
+    if (this.activePowerups.speed > 0) currentInterval *= 0.68;
+    if (this.activePowerups.freeze > 0) currentInterval *= 1.6;
+
+    const progress = (this.state === 'PLAYING')
+      ? Math.max(0, Math.min(1.0, this.accumulatedTime / currentInterval))
+      : 1.0;
+
+    // Calculate sub-pixel interpolated coordinates for every segment
+    const interpPoints = [];
+    for (let i = 0; i < len; i++) {
+      const from = (this.prevSnake && this.prevSnake[i])
+        ? this.prevSnake[i]
+        : (this.prevSnake && this.prevSnake[this.prevSnake.length - 1] ? this.prevSnake[this.prevSnake.length - 1] : this.snake[i]);
+      const to = this.snake[i];
+
+      const pos = this.getWrappedInterpolation(from, to, progress, this.gridWidth, this.gridHeight);
+      const pxX = (pos.x + 0.5) * cell;
+      const pxY = (pos.y + 0.5) * cell;
+
+      // Subtle organic breathing undulation along body
+      const wavePhase = this.elapsedGameTime * 14 - i * 0.48;
+      const waveAmp = (i > 0 && i < len - 1) ? Math.sin(wavePhase) * (cell * 0.04) : 0;
+      const perpX = -this.dir.y * waveAmp;
+      const perpY = this.dir.x * waveAmp;
+
+      const segProgress = i / len;
+      const radius = (cell * 0.44) * (1.0 - segProgress * 0.36);
+
+      interpPoints.push({
+        x: pxX + perpX,
+        y: pxY + perpY,
+        radius
+      });
+    }
+
+    // 1. Draw smooth fluid body segments from tail to head
+    for (let i = len - 1; i >= 1; i--) {
+      const p1 = interpPoints[i];
+      const p0 = interpPoints[i - 1];
+      const segProgress = i / len;
+      const color = segProgress < 0.4 ? this.theme.snakeBodyStart : this.theme.snakeBodyEnd;
+
+      // Connect adjacent segments if contiguous
+      const distSq = (p1.x - p0.x) ** 2 + (p1.y - p0.y) ** 2;
+      if (distSq < (cell * 2.4) ** 2) {
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p0.x, p0.y);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = p1.radius * 2.0;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(p1.x, p1.y, p1.radius, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+
+    // 2. Sculpted Optical Head with smooth rotational damping
+    const headPt = interpPoints[0];
+    const headRadius = cell * 0.46;
+
+    // Spawn smooth continuous motion trail when boosting
+    if (this.isBoosting && Math.random() < 0.65) {
+      this.particles.spawnSpeedTrail(headPt.x, headPt.y, this.theme.primary);
+    }
+
+    ctx.save();
+    ctx.translate(headPt.x, headPt.y);
+    ctx.rotate(this.headAngle);
+
+    // Head capsule
+    ctx.fillStyle = this.theme.snakeHead;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, headRadius, headRadius * 0.88, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Precision micro optical apertures (clean dual sensor dots)
+    const eyeOffsetX = headRadius * 0.38;
+    const eyeOffsetY = headRadius * 0.42;
+    const eyeRadius = cell * 0.11;
+
+    ctx.fillStyle = '#09090b';
+    ctx.beginPath();
+    ctx.arc(eyeOffsetX, -eyeOffsetY, eyeRadius, 0, Math.PI * 2);
+    ctx.arc(eyeOffsetX, eyeOffsetY, eyeRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Inner optical flare
+    ctx.fillStyle = this.theme.accent;
+    ctx.beginPath();
+    ctx.arc(eyeOffsetX + 0.8, -eyeOffsetY, eyeRadius * 0.4, 0, Math.PI * 2);
+    ctx.arc(eyeOffsetX + 0.8, eyeOffsetY, eyeRadius * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  renderStartScreenGrid() {
+    this.draw();
+  }
+
+  bindEvents() {
+    window.addEventListener('resize', () => {
+      this.resizeCanvas();
+      this.draw();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      window.soundEngine.ensureContext();
+
+      // Video Game Menu Console Navigation when in START state
+      if (this.state === 'START') {
+        const codexOpen = !document.getElementById('codex-modal').classList.contains('hidden');
+        const achOpen = !document.getElementById('achievements-modal').classList.contains('hidden');
+        const setOpen = !document.getElementById('settings-modal').classList.contains('hidden');
+        if (codexOpen || achOpen || setOpen) return;
+
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') {
+          e.preventDefault();
+          this.navigateMenu(-1);
+        } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
+          e.preventDefault();
+          this.navigateMenu(1);
+        } else if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
+          e.preventDefault();
+          if (this.menuIndex === 1) this.cycleMode(-1);
+          else if (this.menuIndex === 2) this.cycleDifficulty(-1);
+        } else if (e.code === 'KeyD' || e.code === 'ArrowRight') {
+          e.preventDefault();
+          if (this.menuIndex === 1) this.cycleMode(1);
+          else if (this.menuIndex === 2) this.cycleDifficulty(1);
+        } else if (e.code === 'Enter' || e.code === 'Space') {
+          e.preventDefault();
+          this.executeMenuAction();
+        } else if (e.code === 'KeyF') {
+          e.preventDefault();
+          this.toggleFullscreen();
+        }
+        return;
+      }
+
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') {
+        e.preventDefault();
+        this.handleInput(0, -1);
+      } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
+        e.preventDefault();
+        this.handleInput(0, 1);
+      } else if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
+        e.preventDefault();
+        this.handleInput(-1, 0);
+      } else if (e.code === 'KeyD' || e.code === 'ArrowRight') {
+        e.preventDefault();
+        this.handleInput(1, 0);
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        if (this.state === 'GAME_OVER') {
+          this.startGame();
+        } else {
+          this.setTurbo(true);
+        }
+      } else if (e.code === 'KeyP' || e.code === 'Escape') {
+        e.preventDefault();
+        this.togglePause();
+      } else if (e.code === 'KeyF') {
+        e.preventDefault();
+        this.toggleFullscreen();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space') {
+        this.setTurbo(false);
+      }
+    });
+
+    // Touch swipe
+    let touchStartX = 0;
+    let touchStartY = 0;
+    this.canvas.addEventListener('touchstart', (e) => {
+      window.soundEngine.ensureContext();
+      if (e.touches.length === 1) {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+
+    this.canvas.addEventListener('touchend', (e) => {
+      if (e.changedTouches.length === 1) {
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        const threshold = 22;
+
+        if (Math.abs(dx) > Math.abs(dy)) {
+          if (Math.abs(dx) > threshold) this.handleInput(dx > 0 ? 1 : -1, 0);
+        } else {
+          if (Math.abs(dy) > threshold) this.handleInput(0, dy > 0 ? 1 : -1);
+        }
+      }
+    }, { passive: true });
+
+    // Touch D-Pad buttons
+    const bindTouchButton = (id, dx, dy) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        window.soundEngine.ensureContext();
+        this.handleInput(dx, dy);
+      });
+      btn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        window.soundEngine.ensureContext();
+        this.handleInput(dx, dy);
+      });
+    };
+
+    bindTouchButton('btn-up', 0, -1);
+    bindTouchButton('btn-down', 0, 1);
+    bindTouchButton('btn-left', -1, 0);
+    bindTouchButton('btn-right', 1, 0);
+
+    const boostBtn = document.getElementById('btn-turbo');
+    if (boostBtn) {
+      boostBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        this.setTurbo(true);
+      });
+      boostBtn.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        this.setTurbo(false);
+      });
+      boostBtn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        this.setTurbo(true);
+      });
+      boostBtn.addEventListener('mouseup', (e) => {
+        e.preventDefault();
+        this.setTurbo(false);
+      });
+    }
+
+    // UI Buttons (Safely bound)
+    const safeBind = (id, event, handler) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener(event, handler);
+    };
+
+    safeBind('btn-start-game', 'click', () => this.startGame());
+    safeBind('btn-resume', 'click', () => this.togglePause());
+    safeBind('btn-restart-pause', 'click', () => this.startGame());
+    safeBind('btn-restart-over', 'click', () => this.startGame());
+
+    safeBind('btn-menu-pause', 'click', () => this.returnToMainMenu());
+    safeBind('btn-menu-over', 'click', () => this.returnToMainMenu());
+
+    safeBind('btn-open-settings', 'click', () => this.showModal('settings-modal'));
+    safeBind('btn-close-settings', 'click', () => this.hideModal('settings-modal'));
+    safeBind('btn-open-achievements', 'click', () => this.showAchievementsModal());
+    safeBind('btn-close-achievements', 'click', () => this.hideModal('achievements-modal'));
+    safeBind('btn-open-codex', 'click', () => this.showCodexModal());
+    safeBind('btn-close-codex', 'click', () => this.hideModal('codex-modal'));
+
+    safeBind('btn-pause-codex', 'click', () => this.showCodexModal());
+    safeBind('btn-fullscreen', 'click', () => this.toggleFullscreen());
+    safeBind('btn-press-launch', 'click', () => this.startGame());
+
+    // Video Game Console Menu Mouse Hover & Click
+    document.querySelectorAll('.command-menu-item').forEach((item, idx) => {
+      item.addEventListener('mouseenter', () => {
+        if (this.state === 'START' && this.menuIndex !== idx) {
+          this.menuIndex = idx;
+          window.soundEngine.playMenuMove();
+          this.updateMenuUI();
+        }
+      });
+      item.addEventListener('click', (e) => {
+        if (e.target.classList.contains('stepper-arrow')) return;
+        this.menuIndex = idx;
+        this.executeMenuAction();
+      });
+    });
+
+    const modeArrowL = document.getElementById('mode-arrow-left');
+    const modeArrowR = document.getElementById('mode-arrow-right');
+    if (modeArrowL) modeArrowL.addEventListener('click', (e) => { e.stopPropagation(); this.cycleMode(-1); });
+    if (modeArrowR) modeArrowR.addEventListener('click', (e) => { e.stopPropagation(); this.cycleMode(1); });
+
+    const diffArrowL = document.getElementById('diff-arrow-left');
+    const diffArrowR = document.getElementById('diff-arrow-right');
+    if (diffArrowL) diffArrowL.addEventListener('click', (e) => { e.stopPropagation(); this.cycleDifficulty(-1); });
+    if (diffArrowR) diffArrowR.addEventListener('click', (e) => { e.stopPropagation(); this.cycleDifficulty(1); });
+
+    const pressLaunch = document.getElementById('btn-press-launch');
+    if (pressLaunch) pressLaunch.addEventListener('click', () => this.startGame());
+
+    // Theme selector
+    document.querySelectorAll('.theme-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        window.soundEngine.playTactileClick();
+        this.applyTheme(btn.dataset.theme);
+        this.updateLanguageUI();
+        this.draw();
+      });
+    });
+
+    // Language pills
+    document.querySelectorAll('.lang-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        window.soundEngine.playTactileClick();
+        this.setLanguage(btn.dataset.lang);
+      });
+    });
+
+    // Pacing / Difficulty buttons
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        window.soundEngine.playTactileClick();
+        document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.difficulty = btn.dataset.diff;
+      });
+    });
+
+    // Settings switches
+    const sfxCheckbox = document.getElementById('toggle-sfx');
+    if (sfxCheckbox) {
+      sfxCheckbox.addEventListener('change', (e) => {
+        window.soundEngine.setSfxEnabled(e.target.checked);
+      });
+    }
+
+    const musicCheckbox = document.getElementById('toggle-music');
+    if (musicCheckbox) {
+      musicCheckbox.addEventListener('change', (e) => {
+        window.soundEngine.setAmbientEnabled(e.target.checked);
+      });
+    }
+  }
+
+  showModal(id) {
+    window.soundEngine.playTactileClick();
+    document.getElementById(id).classList.remove('hidden');
+  }
+
+  hideModal(id) {
+    window.soundEngine.playTactileClick();
+    document.getElementById(id).classList.add('hidden');
+  }
+
+  showAchievementsModal() {
+    window.soundEngine.playTactileClick();
+    const listEl = document.getElementById('achievements-list');
+    listEl.innerHTML = '';
+
+    const t = I18N[this.lang];
+    const allAchs = [
+      'ach_first_bite', 'ach_score_100', 'ach_score_500', 'ach_score_1000',
+      'ach_len_25', 'ach_len_50', 'ach_combo_3', 'ach_combo_5',
+      'ach_freeze', 'ach_ghost', 'ach_turbo'
+    ];
+
+    allAchs.forEach(id => {
+      const data = t[id];
+      const isUnlocked = this.unlockedAchievements.has(id);
+
+      const item = document.createElement('div');
+      item.className = `achievement-item ${isUnlocked ? 'unlocked' : 'locked'}`;
+      item.innerHTML = `
+        <div class="ach-info">
+          <div class="ach-name">${data.title}</div>
+          <div class="ach-desc">${data.desc}</div>
+        </div>
+        <div class="ach-status">${isUnlocked ? 'COMPLETE' : 'LOCKED'}</div>
+      `;
+      listEl.appendChild(item);
+    });
+
+    this.showModal('achievements-modal');
+  }
+
+  showCodexModal() {
+    window.soundEngine.playTactileClick();
+    const listEl = document.getElementById('codex-list');
+    listEl.innerHTML = '';
+
+    const t = I18N[this.lang];
+    const entities = [
+      { key: 'entity_core', type: 'core' },
+      { key: 'entity_solar', type: 'solar' },
+      { key: 'entity_flux', type: 'flux' },
+      { key: 'entity_magnet', type: 'magnet' },
+      { key: 'entity_ghost', type: 'ghost' },
+      { key: 'entity_hazard', type: 'hazard' }
+    ];
+
+    entities.forEach(item => {
+      const data = t[item.key] || { name: item.type, sub: '', desc: '', stats: '' };
+      const row = document.createElement('div');
+      row.className = 'codex-item';
+      row.innerHTML = `
+        <div class="codex-preview-box">
+          <canvas id="codex-canvas-${item.type}" width="104" height="104"></canvas>
+        </div>
+        <div class="codex-info">
+          <div class="codex-header-row">
+            <span class="codex-name">${data.name}</span>
+            <span class="codex-sub">${data.sub}</span>
+          </div>
+          <div class="codex-desc">${data.desc}</div>
+          <div class="codex-stats">${data.stats}</div>
+        </div>
+      `;
+      listEl.appendChild(row);
+    });
+
+    this.showModal('codex-modal');
+  }
+
+  renderCodexPreviews(now) {
+    const items = [
+      { id: 'codex-canvas-core', type: 'core' },
+      { id: 'codex-canvas-solar', type: 'solar' },
+      { id: 'codex-canvas-flux', type: 'flux' },
+      { id: 'codex-canvas-magnet', type: 'magnet' },
+      { id: 'codex-canvas-ghost', type: 'ghost' },
+      { id: 'codex-canvas-hazard', type: 'hazard' }
+    ];
+
+    items.forEach(item => {
+      const c = document.getElementById(item.id);
+      if (!c) return;
+      const ctx = c.getContext('2d');
+      const w = c.width;
+      const h = c.height;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+
+      const radius = (w / 2) * 0.44;
+
+      if (item.type === 'core') {
+        const breath = 1.0 + Math.sin(now * 4.5) * 0.08;
+        ctx.scale(breath, breath);
+
+        const aura = ctx.createRadialGradient(0, 0, radius * 0.2, 0, 0, radius * 1.9);
+        aura.addColorStop(0, 'rgba(255, 255, 255, 0.45)');
+        aura.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+
+        const sat1 = now * 3.2;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(Math.cos(sat1) * (radius * 1.35), Math.sin(sat1) * (radius * 0.85), 3.0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const sat2 = -now * 2.4 + Math.PI;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+        ctx.beginPath();
+        ctx.arc(Math.cos(sat2) * (radius * 0.95), Math.sin(sat2) * (radius * 1.45), 2.4, 0, Math.PI * 2);
+        ctx.fill();
+
+      } else if (item.type === 'solar') {
+        ctx.save();
+        ctx.rotate(now * 0.9);
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+        ctx.lineWidth = 2.0;
+        for (let i = 0; i < 4; i++) {
+          ctx.beginPath();
+          ctx.moveTo(0, -radius * 0.5);
+          ctx.lineTo(0, -radius * 1.4);
+          ctx.stroke();
+          ctx.rotate(Math.PI / 2);
+        }
+        ctx.restore();
+
+        ctx.save();
+        ctx.rotate(now * 1.5);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([4, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 1.15, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+
+      } else if (item.type === 'flux') {
+        ctx.save();
+        ctx.rotate(now * 1.1);
+        const s = radius * 1.05;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, -s); ctx.lineTo(s, 0); ctx.lineTo(0, s); ctx.lineTo(-s, 0);
+        ctx.closePath();
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.75)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -s); ctx.lineTo(0, s);
+        ctx.moveTo(-s, 0); ctx.lineTo(s, 0);
+        ctx.stroke();
+
+        const glint = (Math.sin(now * 8) + 1) * 0.5;
+        ctx.fillStyle = '#ffffff';
+        [{ x: 0, y: -s }, { x: s, y: 0 }, { x: 0, y: s }, { x: -s, y: 0 }].forEach(v => {
+          ctx.beginPath();
+          ctx.arc(v.x, v.y, 2.0 + glint * 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.restore();
+
+      } else if (item.type === 'magnet') {
+        const orbitAngle = now * 2.8;
+        const d = radius * 0.72;
+        const pAX = Math.cos(orbitAngle) * d;
+        const pAY = Math.sin(orbitAngle) * d;
+
+        ctx.strokeStyle = '#e879f9';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(pAX, pAY);
+        ctx.lineTo(Math.sin(now * 25) * 4, Math.cos(now * 25) * 4);
+        ctx.lineTo(-pAX, -pAY);
+        ctx.stroke();
+
+        ctx.fillStyle = '#c084fc';
+        ctx.beginPath();
+        ctx.arc(pAX, pAY, radius * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#a855f7';
+        ctx.beginPath();
+        ctx.arc(-pAX, -pAY, radius * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+
+      } else if (item.type === 'ghost') {
+        ctx.save();
+        ctx.rotate(now * 1.2);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([3, 5]);
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 1.15, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        const phase = 0.4 + Math.sin(now * 6) * 0.3;
+        ctx.fillStyle = `rgba(255, 255, 255, ${phase})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+
+      } else if (item.type === 'hazard') {
+        ctx.fillStyle = '#18181b';
+        const s = radius * 1.25;
+        ctx.fillRect(-s / 2, -s / 2, s, s);
+
+        const pulse = 0.6 + Math.sin(now * 4) * 0.3;
+        ctx.strokeStyle = `rgba(239, 68, 68, ${pulse})`;
+        ctx.lineWidth = 2.0;
+        ctx.strokeRect(-s / 2, -s / 2, s, s);
+      }
+
+      ctx.restore();
+    });
+  }
+
+  toggleFullscreen() {
+    window.soundEngine.playTactileClick();
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+    setTimeout(() => {
+      this.resizeCanvas();
+      this.draw();
+    }, 150);
+  }
+
+  returnToMainMenu() {
+    window.soundEngine.playTactileClick();
+    this.state = 'START';
+    document.querySelectorAll('.game-modal').forEach(m => m.classList.add('hidden'));
+    document.getElementById('start-modal').classList.remove('hidden');
+    document.getElementById('hud').classList.add('hidden');
+    this.draw();
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  window.game = new CyberSnakeGame();
+});

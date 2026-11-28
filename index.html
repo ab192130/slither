@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Higgsfield // Slither</title>
+  
+  <!-- Premium Modern Studio Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- App Wrapper -->
+  <div id="game-container">
+    
+    <!-- Floating Dynamic Island HUD -->
+    <div id="hud" class="hidden">
+      <!-- Left: Tabular Numeric Score & Best -->
+      <div class="hud-pill">
+        <div class="hud-stat">
+          <span class="hud-label" data-i18n="score">XAL</span>
+          <span id="hud-score" class="hud-value">000</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label" data-i18n="highScore">REKORD</span>
+          <span id="hud-high-score" class="hud-value">000</span>
+        </div>
+      </div>
+
+      <!-- Center: Status / Multiplier Pill -->
+      <div class="hud-center-group">
+        <div id="powerup-badge" class="powerup-pill hidden">SPEED // 5s</div>
+        <div id="frenzy-timer-wrap" class="hidden"><span id="frenzy-timer">60s</span></div>
+      </div>
+
+      <!-- Right: Length & Precision Micro Meters -->
+      <div class="hud-pill">
+        <div class="hud-stat">
+          <span class="hud-label" data-i18n="length">ÖLÇÜ</span>
+          <span id="hud-length" class="hud-value">4</span>
+        </div>
+        
+        <!-- Multiplier Meter -->
+        <div class="meter-wrap">
+          <span id="hud-combo-val" style="font-size: 11px; font-weight: 600; color: var(--accent);">1x</span>
+          <div class="meter-track">
+            <div id="combo-bar-fill" class="meter-fill"></div>
+          </div>
+        </div>
+
+        <!-- Turbo Meter -->
+        <div class="meter-wrap">
+          <div class="meter-track">
+            <div id="boost-bar-fill" class="meter-fill" style="width: 100%;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Viewport -->
+    <div id="canvas-wrapper">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- VIDEO GAME TITLE SCREEN OVERLAY -->
+      <div id="start-modal" class="game-modal title-screen-active">
+        <div class="title-screen-container">
+          
+          <!-- Top Bar: Studio Branding & Status -->
+          <div class="title-header-bar">
+            <div class="title-brand-group">
+              <div class="brand-eyebrow">HIGGSFIELD STUDIOS // KINETIC ARCADE SYSTEM</div>
+              <h1 class="brand-hero-title">SLITHER<span class="title-version-tag">v2.4</span></h1>
+            </div>
+
+            <div class="title-status-group">
+              <div class="status-indicator">
+                <span class="status-dot"></span>
+                <span class="status-text">SYSTEM ONLINE</span>
+              </div>
+              <div class="lang-group">
+                <button class="lang-btn active" data-lang="az">AZ</button>
+                <button class="lang-btn" data-lang="en">EN</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Center-Left: Video Game Command Menu -->
+          <div class="title-menu-wrapper">
+            <div class="command-menu-list" id="command-menu-list">
+              
+              <!-- 01: Launch Game -->
+              <div class="command-menu-item active" data-action="start" data-index="0">
+                <span class="cmd-idx">01</span>
+                <span class="cmd-cursor">▸</span>
+                <span class="cmd-text" data-i18n="menuStart">BAŞLA // START EXPEDITION</span>
+              </div>
+
+              <!-- 02: Mode Selector (Inline Stepper) -->
+              <div class="command-menu-item" data-action="mode" data-index="1">
+                <span class="cmd-idx">02</span>
+                <span class="cmd-cursor">▸</span>
+                <span class="cmd-label" data-i18n="mode">REJİM</span>
+                <div class="cmd-stepper">
+                  <span class="stepper-arrow left" id="mode-arrow-left">◀</span>
+                  <span class="stepper-val" id="menu-mode-val" data-i18n="classic">Klassik</span>
+                  <span class="stepper-arrow right" id="mode-arrow-right">▶</span>
+                </div>
+              </div>
+
+              <!-- 03: Difficulty Selector (Inline Stepper) -->
+              <div class="command-menu-item" data-action="diff" data-index="2">
+                <span class="cmd-idx">03</span>
+                <span class="cmd-cursor">▸</span>
+                <span class="cmd-label" data-i18n="difficulty">DİNAMİKA</span>
+                <div class="cmd-stepper">
+                  <span class="stepper-arrow left" id="diff-arrow-left">◀</span>
+                  <span class="stepper-val" id="menu-diff-val" data-i18n="diffNormal">Standart</span>
+                  <span class="stepper-arrow right" id="diff-arrow-right">▶</span>
+                </div>
+              </div>
+
+              <!-- 04: Quantum Codex -->
+              <div class="command-menu-item" data-action="codex" data-index="3">
+                <span class="cmd-idx">04</span>
+                <span class="cmd-cursor">▸</span>
+                <span class="cmd-text" data-i18n="codexTitle">KVANT KODEKSİ // ENTITIES</span>
+              </div>
+
+              <!-- 05: Milestones -->
+              <div class="command-menu-item" data-action="achievements" data-index="4">
+                <span class="cmd-idx">05</span>
+                <span class="cmd-cursor">▸</span>
+                <span class="cmd-text" data-i18n="achievements">NAİLİYYƏTLƏR // MILESTONES</span>
+              </div>
+
+              <!-- 06: Preferences -->
+              <div class="command-menu-item" data-action="settings" data-index="5">
+                <span class="cmd-idx">06</span>
+                <span class="cmd-cursor">▸</span>
+                <span class="cmd-text" data-i18n="settings">TƏNZİMLƏMƏLƏR // SETTINGS</span>
+              </div>
+
+              <!-- 07: Fullscreen Toggle -->
+              <div class="command-menu-item" data-action="fullscreen" data-index="6">
+                <span class="cmd-idx">07</span>
+                <span class="cmd-cursor">▸</span>
+                <span class="cmd-text">TAM EKRAN [F] // FULLSCREEN</span>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Bottom Footer Bar: Ticker & Press Space Prompt -->
+          <div class="title-footer-bar">
+            <div class="footer-nav-hint">
+              <span class="key-hint">W/S</span> <span class="key-hint">↑/↓</span> NAVIGATE &nbsp;•&nbsp;
+              <span class="key-hint">A/D</span> <span class="key-hint">←/→</span> CYCLE OPTION &nbsp;•&nbsp;
+              <span class="key-hint">ENTER/SPACE</span> EXECUTE
+            </div>
+
+            <div class="footer-press-prompt" id="btn-press-launch">
+              <span class="prompt-pulse-dot"></span>
+              <span class="prompt-text">PRESS [SPACE] TO COMMENCE</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- PAUSE OVERLAY -->
+      <div id="pause-modal" class="game-modal hidden">
+        <div class="modal-content" style="max-width: 320px;">
+          <h2 class="brand-title" style="font-size: 16px;" data-i18n="paused">FASİLƏ</h2>
+          
+          <button id="btn-resume" class="btn-primary" data-i18n="resume">DAVAM ET</button>
+          <button id="btn-pause-codex" class="btn-secondary" data-i18n="codex">Zərrələr</button>
+          <button id="btn-restart-pause" class="btn-secondary" data-i18n="restart">YENİDƏN</button>
+          <button id="btn-menu-pause" class="btn-secondary" data-i18n="mainMenu">MENYU</button>
+        </div>
+      </div>
+
+      <!-- GAME OVER OVERLAY -->
+      <div id="game-over-modal" class="game-modal hidden">
+        <div class="modal-content">
+          <div id="new-record-badge" class="new-record-pill hidden" data-i18n="newRecord">
+            YENİ ŞƏXSİ REKORD
+          </div>
+          <h2 class="brand-title" style="font-size: 16px; color: #ef4444;" data-i18n="gameOver">SESSİYA BİTDİ</h2>
+
+          <div class="stats-grid">
+            <div class="stat-item">
+              <span class="stat-name" data-i18n="score">XAL</span>
+              <span id="go-score" class="stat-val">000</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-name" data-i18n="highScore">REKORD</span>
+              <span id="go-high" class="stat-val">000</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-name" data-i18n="foodEaten">Toplanan Mote</span>
+              <span id="go-food" class="stat-val">0</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-name" data-i18n="maxCombo">Maksimal Çarpan</span>
+              <span id="go-combo" class="stat-val">1x</span>
+            </div>
+            <div class="stat-item" style="grid-column: span 2;">
+              <span class="stat-name" data-i18n="survivalTime">Müddət</span>
+              <span id="go-time" class="stat-val">0:00</span>
+            </div>
+          </div>
+
+          <button id="btn-restart-over" class="btn-primary" data-i18n="restart">YENİDƏN</button>
+          <button id="btn-menu-over" class="btn-secondary" data-i18n="mainMenu">MENYU</button>
+        </div>
+      </div>
+
+      <!-- QUANTUM CODEX MODAL -->
+      <div id="codex-modal" class="game-modal hidden">
+        <div class="modal-content" style="max-width: 520px;">
+          <h2 class="brand-title" style="font-size: 16px;" data-i18n="codexTitle">KVANT KODEKSİ // ZƏRRƏLƏR</h2>
+          <p class="brand-subtitle" data-i18n="codexSubtitle">Arenadakı kinetik motelar və gücləndiricilər</p>
+          <div id="codex-list" class="codex-scroll"></div>
+          <button id="btn-close-codex" class="btn-secondary" style="margin-top: 6px;" data-i18n="close">Bağla</button>
+        </div>
+      </div>
+
+      <!-- ACHIEVEMENTS OVERLAY -->
+      <div id="achievements-modal" class="game-modal hidden">
+        <div class="modal-content">
+          <h2 class="brand-title" style="font-size: 16px;" data-i18n="achievements">Nailiyyətlər</h2>
+          <div id="achievements-list" class="achievements-scroll"></div>
+          <button id="btn-close-achievements" class="btn-secondary" style="margin-top: 6px;" data-i18n="close">Bağla</button>
+        </div>
+      </div>
+
+      <!-- PREFERENCES OVERLAY -->
+      <div id="settings-modal" class="game-modal hidden">
+        <div class="modal-content">
+          <h2 class="brand-title" style="font-size: 16px;" data-i18n="settings">Tənzimləmələr</h2>
+
+          <div class="settings-list">
+            <div class="setting-row">
+              <span data-i18n="sound">Taktil Səslər</span>
+              <label class="switch">
+                <input id="toggle-sfx" type="checkbox" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <span data-i18n="music">Generativ Ambient</span>
+              <label class="switch">
+                <input id="toggle-music" type="checkbox" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div style="margin-top: 4px;">
+              <div class="hud-label" style="margin-bottom: 8px;" data-i18n="theme">PALİTRA</div>
+              <div class="theme-picker">
+                <button class="theme-btn active" data-theme="obsidian" style="background: #ffffff;" title="Obsidian Studio"></button>
+                <button class="theme-btn" data-theme="glacier" style="background: #38bdf8;" title="Glacier"></button>
+                <button class="theme-btn" data-theme="aurora" style="background: #10b981;" title="Emerald"></button>
+                <button class="theme-btn" data-theme="amethyst" style="background: #a855f7;" title="Amethyst"></button>
+                <button class="theme-btn" data-theme="monochrome" style="background: #52525b;" title="Monochrome"></button>
+              </div>
+            </div>
+          </div>
+
+          <button id="btn-close-settings" class="btn-secondary" style="margin-top: 6px;" data-i18n="close">Bağla</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Mobile Virtual Controls -->
+    <div id="mobile-controls">
+      <div class="dpad">
+        <button id="btn-up" class="dpad-btn">↑</button>
+        <button id="btn-left" class="dpad-btn">←</button>
+        <button id="btn-right" class="dpad-btn">→</button>
+        <button id="btn-down" class="dpad-btn">↓</button>
+      </div>
+      <div class="action-buttons">
+        <button id="btn-turbo" class="turbo-btn" data-i18n="boost">TURBO</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Milestone Notification Toast -->
+  <div id="achievement-toast" class="hidden">
+    <div style="width: 6px; height: 6px; border-radius: 50%; background: var(--accent);"></div>
+    <div>
+      <div id="ach-title" style="font-size: 11px; font-weight: 600; color: #fff;"></div>
+      <div id="ach-desc" style="font-size: 10px; color: var(--text-tertiary);"></div>
+    </div>
+  </div>
+
+  <!-- Engine Scripts -->
+  <script src="audio.js"></script>
+  <script src="particles.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
