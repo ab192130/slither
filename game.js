@@ -356,9 +356,8 @@ class CyberSnakeGame {
     this.screenReturnTo = 'start';
     this.codexIndex = 0;
     this.achievementIndex = 0;
-    this.settingsTabIndex = 0;
     this.settingsRowIndex = 0;
-    this.settingsTabs = ['audio', 'visual', 'system'];
+    this.settingsKeys = ['sfx', 'music', 'theme', 'lang', 'fullscreen'];
     this.gameOverMenuIndex = 0;
     this.codexEntities = [
       { key: 'entity_core', type: 'core', tag: 'CORE' },
@@ -1901,18 +1900,18 @@ class CyberSnakeGame {
         }
 
         if (this.activeScreen === 'settings-modal') {
-          if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
-            e.preventDefault();
-            this.switchSettingsTab(-1);
-          } else if (e.code === 'KeyD' || e.code === 'ArrowRight') {
-            e.preventDefault();
-            this.switchSettingsTab(1);
-          } else if (e.code === 'KeyW' || e.code === 'ArrowUp') {
+          if (e.code === 'KeyW' || e.code === 'ArrowUp') {
             e.preventDefault();
             this.navigateSettings(-1);
           } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
             e.preventDefault();
             this.navigateSettings(1);
+          } else if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
+            e.preventDefault();
+            this.adjustSettingsValue(-1);
+          } else if (e.code === 'KeyD' || e.code === 'ArrowRight') {
+            e.preventDefault();
+            this.adjustSettingsValue(1);
           } else if (e.code === 'Enter' || e.code === 'Space') {
             e.preventDefault();
             this.activateSettingsRow();
@@ -2142,35 +2141,37 @@ class CyberSnakeGame {
       });
     }
 
-    // Preferences tabs and rows
-    document.querySelectorAll('#settings-tabs .settings-tab').forEach((tab, idx) => {
-      tab.addEventListener('click', () => {
-        this.settingsTabIndex = idx;
-        this.settingsRowIndex = 0;
-        window.soundEngine.playMenuMove();
-        this.updateSettingsUI();
-      });
-    });
-
-    document.querySelectorAll('.settings-group [data-setting-row]').forEach((row) => {
-      row.addEventListener('mouseenter', () => {
-        const tabEl = row.closest('.settings-group');
-        const tab = tabEl ? tabEl.dataset.group : null;
-        const tabIdx = this.settingsTabs.indexOf(tab);
-        if (tabIdx >= 0 && tabIdx !== this.settingsTabIndex) {
-          this.settingsTabIndex = tabIdx;
-          this.settingsRowIndex = 0;
-          this.updateSettingsUI();
-        }
-        const rows = Array.from(document.querySelectorAll(`.settings-group[data-group="${tab}"] [data-setting-row]`));
-        const rowIdx = rows.indexOf(row);
-        if (rowIdx >= 0 && rowIdx !== this.settingsRowIndex) {
-          this.settingsRowIndex = rowIdx;
+    // Preferences flat list (delegated hover + click)
+    const settingsFlat = document.getElementById('settings-flat');
+    if (settingsFlat) {
+      settingsFlat.addEventListener('mouseover', (e) => {
+        const row = e.target.closest ? e.target.closest('[data-setting-row]') : null;
+        if (!row) return;
+        const key = row.dataset.settingKey;
+        const idx = this.settingsKeys.indexOf(key);
+        if (idx >= 0 && idx !== this.settingsRowIndex) {
+          this.settingsRowIndex = idx;
           window.soundEngine.playMenuMove();
           this.updateSettingsUI();
         }
       });
-    });
+      settingsFlat.addEventListener('click', (e) => {
+        const chip = e.target.closest ? e.target.closest('[data-action]') : null;
+        if (chip) {
+          e.stopPropagation();
+          this.cycleSettingByAction(chip.dataset.action);
+          return;
+        }
+        const row = e.target.closest ? e.target.closest('[data-setting-row]') : null;
+        if (!row) return;
+        const key = row.dataset.settingKey;
+        const idx = this.settingsKeys.indexOf(key);
+        if (idx >= 0) {
+          this.settingsRowIndex = idx;
+          this.activateSettingsRow();
+        }
+      });
+    }
 
     this.updateSettingsUI();
 
@@ -2294,65 +2295,76 @@ class CyberSnakeGame {
     document.getElementById(id).classList.add('hidden');
   }
 
-  // PREFERENCES
-  switchSettingsTab(delta) {
+  // PREFERENCES — flat list with standard console axis semantics
+  navigateSettings(delta) {
     window.soundEngine.playMenuMove();
-    this.settingsTabIndex = (this.settingsTabIndex + delta + 3) % 3;
-    this.settingsRowIndex = 0;
+    const n = this.settingsKeys.length;
+    this.settingsRowIndex = (this.settingsRowIndex + delta + n) % n;
     this.updateSettingsUI();
   }
 
-  navigateSettings(delta) {
-    const tab = this.settingsTabs[this.settingsTabIndex];
-    const rows = document.querySelectorAll(`.settings-group[data-group="${tab}"] [data-setting-row]`);
-    if (rows.length === 0) return;
-    window.soundEngine.playMenuMove();
-    this.settingsRowIndex = (this.settingsRowIndex + delta + rows.length) % rows.length;
+  adjustSettingsValue(delta) {
+    const key = this.settingsKeys[this.settingsRowIndex];
+    if (!key) return;
+    window.soundEngine.playMenuSelect();
+
+    if (key === 'sfx' || key === 'music') {
+      const el = document.getElementById(key === 'sfx' ? 'toggle-sfx' : 'toggle-music');
+      if (el) {
+        el.checked = !el.checked;
+        el.dispatchEvent(new Event('change'));
+      }
+    } else if (key === 'theme') {
+      const keys = Object.keys(THEMES);
+      const idx = keys.indexOf(this.themeKey);
+      this.applyTheme(keys[(idx + delta + keys.length) % keys.length]);
+      this.updateLanguageUI();
+      this.draw();
+    } else if (key === 'lang') {
+      this.setLanguage(this.lang === 'az' ? 'en' : 'az');
+    } else if (key === 'fullscreen') {
+      this.toggleFullscreen();
+    }
     this.updateSettingsUI();
   }
 
   activateSettingsRow() {
-    const tab = this.settingsTabs[this.settingsTabIndex];
-    if (tab === 'visual') {
-      const keys = Object.keys(THEMES);
-      const idx = keys.indexOf(this.themeKey);
-      this.applyTheme(keys[(idx + 1) % keys.length]);
-      this.updateLanguageUI();
-      this.draw();
-      window.soundEngine.playMenuSelect();
-      return;
+    // Enter is a discrete-value alias for "adjust forward"
+    this.adjustSettingsValue(1);
+  }
+
+  cycleSettingByAction(action) {
+    if (action === 'cycle-theme') {
+      this.settingsRowIndex = 2;
+      this.adjustSettingsValue(1);
+    } else if (action === 'cycle-lang') {
+      this.settingsRowIndex = 3;
+      this.adjustSettingsValue(1);
     }
-    const rows = document.querySelectorAll(`.settings-group[data-group="${tab}"] [data-setting-row]`);
-    const row = rows[this.settingsRowIndex];
-    if (!row) return;
-    const input = row.querySelector('input');
-    const btn = row.querySelector('button');
-    if (input) {
-      input.checked = !input.checked;
-      input.dispatchEvent(new Event('change'));
-    } else if (btn) {
-      btn.click();
-    }
-    window.soundEngine.playMenuSelect();
   }
 
   updateSettingsUI() {
-    document.querySelectorAll('#settings-tabs .settings-tab').forEach((tab, idx) => {
-      tab.classList.toggle('active', idx === this.settingsTabIndex);
-    });
-
-    const activeTab = this.settingsTabs[this.settingsTabIndex];
-    document.querySelectorAll('.settings-group').forEach(group => {
-      group.classList.toggle('hidden', group.dataset.group !== activeTab);
-    });
-
-    const rows = document.querySelectorAll(`.settings-group[data-group="${activeTab}"] [data-setting-row]`);
+    const rows = document.querySelectorAll('#settings-flat [data-setting-row]');
     rows.forEach((row, idx) => {
       row.classList.toggle('active', idx === this.settingsRowIndex);
+      const key = row.dataset.settingKey;
+      const chip = row.querySelector('.value-chip');
+      if (!chip) return;
+      if (key === 'sfx') {
+        chip.textContent = (window.soundEngine && window.soundEngine.sfxEnabled) ? 'ON' : 'OFF';
+      } else if (key === 'music') {
+        chip.textContent = (window.soundEngine && window.soundEngine.ambientEnabled) ? 'ON' : 'OFF';
+      } else if (key === 'theme') {
+        chip.textContent = THEMES[this.themeKey] ? THEMES[this.themeKey].name : this.themeKey;
+      } else if (key === 'lang') {
+        chip.textContent = this.lang.toUpperCase();
+      }
     });
 
-    const label = document.getElementById('settings-tab-label');
-    if (label) label.textContent = activeTab.toUpperCase();
+    const label = document.getElementById('settings-selection-label');
+    if (label) {
+      label.textContent = `${String(this.settingsRowIndex + 1).padStart(2, '0')} / ${String(this.settingsKeys.length).padStart(2, '0')}`;
+    }
   }
 
   // MILESTONE LOG

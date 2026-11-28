@@ -372,62 +372,66 @@
               <h2 class="screen-title" data-i18n="settings">TƏNZİMLƏMƏLƏR</h2>
             </div>
             <div class="screen-status">
-              <span id="settings-tab-label">AUDIO</span>
+              <span id="settings-selection-label">01 / 05</span>
             </div>
           </div>
 
-          <div class="screen-body split">
-            <div class="settings-tabs" id="settings-tabs">
-              <div class="settings-tab active" data-tab="audio">AUDIO</div>
-              <div class="settings-tab" data-tab="visual">VISUAL</div>
-              <div class="settings-tab" data-tab="system">SYSTEM</div>
-            </div>
+          <div class="screen-body">
+            <div class="settings-flat" id="settings-flat">
 
-            <div class="settings-content">
-              <div class="settings-group" data-group="audio">
-                <div class="setting-row" data-setting-row>
-                  <span data-i18n="sound">Taktil Səslər</span>
+              <div class="settings-section-label">AUDIO</div>
+              <div class="settings-row" data-setting-row data-setting-key="sfx">
+                <span class="settings-row-label" data-i18n="sound">Taktil Səslər</span>
+                <span class="settings-row-control">
+                  <span class="value-chip" id="settings-sfx-val">ON</span>
                   <label class="switch">
                     <input id="toggle-sfx" type="checkbox" checked>
                     <span class="slider"></span>
                   </label>
-                </div>
-                <div class="setting-row" data-setting-row>
-                  <span data-i18n="music">Generativ Ambient</span>
+                </span>
+              </div>
+              <div class="settings-row" data-setting-row data-setting-key="music">
+                <span class="settings-row-label" data-i18n="music">Generativ Ambient</span>
+                <span class="settings-row-control">
+                  <span class="value-chip" id="settings-music-val">ON</span>
                   <label class="switch">
                     <input id="toggle-music" type="checkbox" checked>
                     <span class="slider"></span>
                   </label>
-                </div>
+                </span>
               </div>
 
-              <div class="settings-group hidden" data-group="visual">
-                <div class="hud-label" style="margin-bottom: 14px;" data-i18n="theme">PALİTRA</div>
-                <div class="theme-picker" data-setting-row>
-                  <button class="theme-btn active" data-theme="obsidian" style="background: #ffffff;" title="Obsidian"></button>
-                  <button class="theme-btn" data-theme="glacier" style="background: #38bdf8;" title="Glacier"></button>
-                  <button class="theme-btn" data-theme="aurora" style="background: #10b981;" title="Emerald"></button>
-                  <button class="theme-btn" data-theme="amethyst" style="background: #a855f7;" title="Amethyst"></button>
-                  <button class="theme-btn" data-theme="monochrome" style="background: #52525b;" title="Monochrome"></button>
-                </div>
+              <div class="settings-section-label">VISUAL</div>
+              <div class="settings-row" data-setting-row data-setting-key="theme">
+                <span class="settings-row-label" data-i18n="theme">PALİTRA</span>
+                <span class="settings-row-control">
+                  <span class="value-arrow">◀</span>
+                  <span class="value-chip value-clickable" id="settings-theme-val" data-action="cycle-theme">Obsidian Studio</span>
+                  <span class="value-arrow">▶</span>
+                </span>
               </div>
 
-              <div class="settings-group hidden" data-group="system">
-                <div class="hud-label" style="margin-bottom: 12px;">LANGUAGE</div>
-                <div class="lang-group settings-lang">
-                  <button class="lang-btn active" data-lang="az">AZ</button>
-                  <button class="lang-btn" data-lang="en">EN</button>
-                </div>
-                <div class="setting-row" data-setting-row style="margin-top: 18px;">
-                  <span data-i18n="fullscreen">TAM EKRAN</span>
+              <div class="settings-section-label">SYSTEM</div>
+              <div class="settings-row" data-setting-row data-setting-key="lang">
+                <span class="settings-row-label">LANGUAGE</span>
+                <span class="settings-row-control">
+                  <span class="value-arrow">◀</span>
+                  <span class="value-chip value-clickable" id="settings-lang-val" data-action="cycle-lang">AZ</span>
+                  <span class="value-arrow">▶</span>
+                </span>
+              </div>
+              <div class="settings-row" data-setting-row data-setting-key="fullscreen">
+                <span class="settings-row-label" data-i18n="fullscreen">TAM EKRAN</span>
+                <span class="settings-row-control">
                   <button id="settings-fullscreen" class="btn-secondary">[ F ]</button>
-                </div>
+                </span>
               </div>
+
             </div>
           </div>
 
           <div class="screen-footer">
-            <div class="footer-nav-hint">A/D TAB • W/S OPTION • ENTER TOGGLE • ESC BACK</div>
+            <div class="footer-nav-hint">W/S SELECT • A/D ADJUST • ENTER TOGGLE • ESC BACK</div>
           </div>
         </div>
       </div>

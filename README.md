@@ -35,6 +35,13 @@ Minimalist Slither Experience. Təmizlənmiş (deslopped), studiya səviyyəli k
 - `Enter / Space`: Başla / Təsdiq et
 - `F`: Tam Ekran rejimi
 
+### Tənzimləmələr (Flat Settings):
+Sekmeler yoxdur — bütün parametrlər `AUDIO / VISUAL / SYSTEM` bölüm başlıqları ilə tək bir siyahıdadır.
+- `W / S` və ya `↑ / ↓`: Parametr seç
+- `A / D` və ya `← / →`: Seçili parametrin **dəyərini dəyiş**
+- `Enter / Space`: Dəyəri dəyişmək (qısa yol)
+- `Esc`: Geri qayıt
+
 ### Oyun Əsnasında:
 - `W`, `A`, `S`, `D` və ya Klaviaturanın `Ox Düymələri`: İlanı istiqamətləndir
 - `Space`: Turbo Nitro Sürəti (basıb saxlayın)
