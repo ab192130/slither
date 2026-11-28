@@ -17,8 +17,11 @@ Minimalist Slither Experience. Təmizlənmiş (deslopped), studiya səviyyəli k
    - Siçanla hover və klik də tam dəstəklənir və klaviatura kursoru ilə avtomatik sinxronlaşır.
 3. **Kinematik Başlama Keçidi**:
    - Oyuna başladıqda menyu sola doğru zərif sürüşərək dissolves olur, sub-bass riser səsi çaxır və oyunçu mərkəzdə işıq dalğası ilə doğulur.
-4. **Kvant Kodeksi & Canlı Mini-Kətanlar**:
-   - Bütün kinetik zərrələrin (mirvari, günəş pulsarı, kryo prizması, maqnit qövsü, spektral faza, monolitlər) xüsusiyyətlərini real vaxtda hərəkət edən canlı mini-kətanlarda izləmək imkanı.
+4. **Vahid Konsol Ekran Sistemi**:
+   - Kvant Kodeksi artıq **Entity Archive** kimi iki panelli kataloqdur: solda siyahı, sağda seçilmiş zərrənin böyük canlı animasiyası və detalları.
+   - Nailiyyətlər **Milestone Log** adlı plitka şəbəkəsinə, Tənzimləmələr isə sekme bazlı **Preferences** ekranına çevrildi.
+   - Oyun bitmə ekranı **Session Report** oldu: animasiyalı xal sayımı, dərəcə (rank) və konsol tipli əmrlər.
+   - Bir vaxt yalnız bir ekran görünür. `Esc` həmişə bir səviyyə geri qayıdır (kodeks → fasilə → oyun).
 5. **Tam Ekran**:
    - İstənilən vaxt `F` düyməsini basaraq və ya menyudan tam ekran rejiminə keçə bilərsiniz.
 

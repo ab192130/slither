@@ -351,6 +351,24 @@ class CyberSnakeGame {
     this.modesList = ['classic', 'portal', 'hazards', 'frenzy'];
     this.diffsList = ['easy', 'normal', 'hard'];
 
+    // Unified console screen system
+    this.activeScreen = null;
+    this.screenReturnTo = 'start';
+    this.codexIndex = 0;
+    this.achievementIndex = 0;
+    this.settingsTabIndex = 0;
+    this.settingsRowIndex = 0;
+    this.settingsTabs = ['audio', 'visual', 'system'];
+    this.gameOverMenuIndex = 0;
+    this.codexEntities = [
+      { key: 'entity_core', type: 'core', tag: 'CORE' },
+      { key: 'entity_solar', type: 'solar', tag: 'HIGH YIELD' },
+      { key: 'entity_flux', type: 'flux', tag: 'TEMPORAL' },
+      { key: 'entity_magnet', type: 'magnet', tag: 'UTILITY' },
+      { key: 'entity_ghost', type: 'ghost', tag: 'EXOTIC' },
+      { key: 'entity_hazard', type: 'hazard', tag: 'HAZARD' }
+    ];
+
     // Attract Mode AI Snake
     this.aiAccumulated = 0;
     this.aiStepInterval = 0.13;
@@ -451,6 +469,17 @@ class CyberSnakeGame {
 
     document.getElementById('hud-high-score').textContent = this.formatNumber(this.highScore);
     this.updateMenuUI();
+    this.updatePauseMenuUI();
+    this.updateGameOverUI();
+
+    if (this.activeScreen === 'codex-modal') {
+      this.renderCodexList();
+      this.updateCodexDetail();
+    } else if (this.activeScreen === 'achievements-modal') {
+      this.showAchievementsModal(true);
+    } else if (this.activeScreen === 'settings-modal') {
+      this.updateSettingsUI();
+    }
   }
 
   // --- VIDEO GAME MENU CONSOLE CONTROLS ---
@@ -497,7 +526,7 @@ class CyberSnakeGame {
         this.showAchievementsModal();
         break;
       case 5: // TƏNZİMLƏMƏLƏR
-        this.showModal('settings-modal');
+        this.openScreen('settings-modal');
         break;
       case 6: // FULLSCREEN
         this.toggleFullscreen();
@@ -506,7 +535,7 @@ class CyberSnakeGame {
   }
 
   updateMenuUI() {
-    const items = document.querySelectorAll('.command-menu-item');
+    const items = document.querySelectorAll('#command-menu-list .command-menu-item');
     items.forEach((item, idx) => {
       item.classList.toggle('active', idx === this.menuIndex);
     });
@@ -711,6 +740,7 @@ class CyberSnakeGame {
     this.updateHUD();
 
     // Hide all modals immediately
+    this.activeScreen = null;
     document.querySelectorAll('.game-modal').forEach(m => {
       m.classList.add('hidden');
       m.style.transform = '';
@@ -852,7 +882,7 @@ class CyberSnakeGame {
         this.showCodexModal();
         break;
       case 2: // SETTINGS
-        this.showModal('settings-modal');
+        this.openScreen('settings-modal');
         break;
       case 3: // RESTART
         this.startGame();
@@ -1105,11 +1135,15 @@ class CyberSnakeGame {
     }, 450);
   }
 
+  // SESSION REPORT
   showGameOverModal(isNewHigh) {
+    document.querySelectorAll('.game-modal').forEach(m => m.classList.add('hidden'));
     const modal = document.getElementById('game-over-modal');
-    modal.classList.remove('hidden');
+    if (modal) modal.classList.remove('hidden');
+    this.activeScreen = 'game-over-modal';
+    this.gameOverMenuIndex = 0;
+    this.updateGameOverUI();
 
-    document.getElementById('go-score').textContent = this.formatNumber(this.score);
     document.getElementById('go-high').textContent = this.formatNumber(this.highScore);
     document.getElementById('go-food').textContent = this.foodEatenCount;
     document.getElementById('go-combo').textContent = `${this.maxSessionCombo}x`;
@@ -1119,8 +1153,52 @@ class CyberSnakeGame {
     const secs = elapsedSec % 60;
     document.getElementById('go-time').textContent = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
 
+    const rankEl = document.getElementById('go-rank');
+    if (rankEl) rankEl.textContent = this.getSessionRank();
+
     const newRecordBadge = document.getElementById('new-record-badge');
     newRecordBadge.classList.toggle('hidden', !isNewHigh);
+
+    this.animateReportScore(this.score);
+  }
+
+  getSessionRank() {
+    let rank = this.score >= 1000 ? 'S' : (this.score >= 500 ? 'A' : (this.score >= 200 ? 'B' : 'C'));
+    if (this.maxSessionCombo >= 4 && rank === 'B') rank = 'A';
+    if (this.maxSessionCombo >= 5 && rank === 'A') rank = 'S';
+    return rank;
+  }
+
+  animateReportScore(target) {
+    const el = document.getElementById('go-score');
+    if (!el) return;
+    const duration = 700;
+    const t0 = performance.now();
+    const tick = (now) => {
+      const p = Math.min(1, (now - t0) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = this.formatNumber(Math.floor(target * eased));
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  navigateGameOverMenu(delta) {
+    window.soundEngine.playMenuMove();
+    this.gameOverMenuIndex = (this.gameOverMenuIndex + delta + 2) % 2;
+    this.updateGameOverUI();
+  }
+
+  updateGameOverUI() {
+    document.querySelectorAll('#gameover-menu-list .command-menu-item').forEach((item, idx) => {
+      item.classList.toggle('active', idx === this.gameOverMenuIndex);
+    });
+  }
+
+  executeGameOverAction() {
+    window.soundEngine.playMenuSelect();
+    if (this.gameOverMenuIndex === 0) this.startGame();
+    else this.returnToMainMenu();
   }
 
   unlockAchievement(id) {
@@ -1153,10 +1231,9 @@ class CyberSnakeGame {
     this.update(dt);
     this.draw();
 
-    // Render live entity previews when codex modal is open
-    const codexModal = document.getElementById('codex-modal');
-    if (codexModal && !codexModal.classList.contains('hidden')) {
-      this.renderCodexPreviews(timestamp * 0.004);
+    // Render live hero preview when entity archive is open
+    if (this.activeScreen === 'codex-modal') {
+      this.renderCodexHero(timestamp * 0.004);
     }
 
     requestAnimationFrame((t) => this.loop(t));
@@ -1793,26 +1870,74 @@ class CyberSnakeGame {
     window.addEventListener('keydown', (e) => {
       window.soundEngine.ensureContext();
 
-      // Console Pause Menu Navigation
-      if (this.state === 'PAUSED') {
-        const overlayIds = ['codex-modal', 'settings-modal', 'achievements-modal'];
-        const openOverlay = overlayIds.find(id => {
-          const el = document.getElementById(id);
-          return el && !el.classList.contains('hidden');
-        });
-
+      // Active console screen (archive / milestones / preferences)
+      if (this.activeScreen === 'codex-modal' || this.activeScreen === 'achievements-modal' || this.activeScreen === 'settings-modal') {
         if (e.code === 'Escape' || e.code === 'KeyP') {
           e.preventDefault();
-          if (openOverlay) {
-            document.getElementById(openOverlay).classList.add('hidden');
-          } else {
-            this.togglePause();
+          this.closeScreen();
+          return;
+        }
+
+        if (this.activeScreen === 'codex-modal') {
+          if (e.code === 'KeyW' || e.code === 'ArrowUp') {
+            e.preventDefault();
+            this.navigateCodex(-1);
+          } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
+            e.preventDefault();
+            this.navigateCodex(1);
           }
           return;
         }
 
-        if (openOverlay) return;
+        if (this.activeScreen === 'achievements-modal') {
+          if (e.code === 'KeyW' || e.code === 'ArrowUp') {
+            e.preventDefault();
+            this.navigateAchievements(-1);
+          } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
+            e.preventDefault();
+            this.navigateAchievements(1);
+          }
+          return;
+        }
 
+        if (this.activeScreen === 'settings-modal') {
+          if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
+            e.preventDefault();
+            this.switchSettingsTab(-1);
+          } else if (e.code === 'KeyD' || e.code === 'ArrowRight') {
+            e.preventDefault();
+            this.switchSettingsTab(1);
+          } else if (e.code === 'KeyW' || e.code === 'ArrowUp') {
+            e.preventDefault();
+            this.navigateSettings(-1);
+          } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
+            e.preventDefault();
+            this.navigateSettings(1);
+          } else if (e.code === 'Enter' || e.code === 'Space') {
+            e.preventDefault();
+            this.activateSettingsRow();
+          }
+          return;
+        }
+      }
+
+      // Session Report navigation
+      if (this.activeScreen === 'game-over-modal') {
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') {
+          e.preventDefault();
+          this.navigateGameOverMenu(-1);
+        } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
+          e.preventDefault();
+          this.navigateGameOverMenu(1);
+        } else if (e.code === 'Enter' || e.code === 'Space') {
+          e.preventDefault();
+          this.executeGameOverAction();
+        }
+        return;
+      }
+
+      // Console Pause Menu Navigation
+      if (this.state === 'PAUSED') {
         if (e.code === 'KeyW' || e.code === 'ArrowUp') {
           e.preventDefault();
           this.navigatePauseMenu(-1);
@@ -1831,11 +1956,6 @@ class CyberSnakeGame {
 
       // Video Game Menu Console Navigation when in START state
       if (this.state === 'START') {
-        const codexOpen = !document.getElementById('codex-modal').classList.contains('hidden');
-        const achOpen = !document.getElementById('achievements-modal').classList.contains('hidden');
-        const setOpen = !document.getElementById('settings-modal').classList.contains('hidden');
-        if (codexOpen || achOpen || setOpen) return;
-
         if (e.code === 'KeyW' || e.code === 'ArrowUp') {
           e.preventDefault();
           this.navigateMenu(-1);
@@ -1967,18 +2087,92 @@ class CyberSnakeGame {
     };
 
     safeBind('btn-start-game', 'click', () => this.startGame());
-    safeBind('btn-restart-over', 'click', () => this.startGame());
-    safeBind('btn-menu-over', 'click', () => this.returnToMainMenu());
-
-    safeBind('btn-open-settings', 'click', () => this.showModal('settings-modal'));
-    safeBind('btn-close-settings', 'click', () => this.hideModal('settings-modal'));
-    safeBind('btn-open-achievements', 'click', () => this.showAchievementsModal());
-    safeBind('btn-close-achievements', 'click', () => this.hideModal('achievements-modal'));
-    safeBind('btn-open-codex', 'click', () => this.showCodexModal());
-    safeBind('btn-close-codex', 'click', () => this.hideModal('codex-modal'));
-
     safeBind('btn-fullscreen', 'click', () => this.toggleFullscreen());
     safeBind('btn-press-launch', 'click', () => this.startGame());
+    safeBind('settings-fullscreen', 'click', () => this.toggleFullscreen());
+
+    // Session Report menu
+    document.querySelectorAll('#gameover-menu-list .command-menu-item').forEach((item, idx) => {
+      item.addEventListener('mouseenter', () => {
+        if (this.gameOverMenuIndex !== idx) {
+          this.gameOverMenuIndex = idx;
+          window.soundEngine.playMenuMove();
+          this.updateGameOverUI();
+        }
+      });
+      item.addEventListener('click', () => {
+        this.gameOverMenuIndex = idx;
+        this.executeGameOverAction();
+      });
+    });
+
+    // Entity Archive list (delegated for dynamically built rows)
+    const codexList = document.getElementById('codex-list');
+    if (codexList) {
+      codexList.addEventListener('mouseover', (e) => {
+        const row = e.target.closest ? e.target.closest('.archive-row') : null;
+        if (!row) return;
+        const idx = Number(row.dataset.codexIndex);
+        if (this.codexIndex !== idx) {
+          this.codexIndex = idx;
+          window.soundEngine.playMenuMove();
+          this.updateCodexUI();
+        }
+      });
+      codexList.addEventListener('click', (e) => {
+        const row = e.target.closest ? e.target.closest('.archive-row') : null;
+        if (!row) return;
+        this.codexIndex = Number(row.dataset.codexIndex);
+        this.updateCodexUI();
+      });
+    }
+
+    // Milestone tiles (delegated)
+    const achList = document.getElementById('achievements-list');
+    if (achList) {
+      achList.addEventListener('mouseover', (e) => {
+        const tile = e.target.closest ? e.target.closest('.achievement-tile') : null;
+        if (!tile) return;
+        const idx = Number(tile.dataset.achievementIndex);
+        if (this.achievementIndex !== idx) {
+          this.achievementIndex = idx;
+          window.soundEngine.playMenuMove();
+          this.updateAchievementUI();
+        }
+      });
+    }
+
+    // Preferences tabs and rows
+    document.querySelectorAll('#settings-tabs .settings-tab').forEach((tab, idx) => {
+      tab.addEventListener('click', () => {
+        this.settingsTabIndex = idx;
+        this.settingsRowIndex = 0;
+        window.soundEngine.playMenuMove();
+        this.updateSettingsUI();
+      });
+    });
+
+    document.querySelectorAll('.settings-group [data-setting-row]').forEach((row) => {
+      row.addEventListener('mouseenter', () => {
+        const tabEl = row.closest('.settings-group');
+        const tab = tabEl ? tabEl.dataset.group : null;
+        const tabIdx = this.settingsTabs.indexOf(tab);
+        if (tabIdx >= 0 && tabIdx !== this.settingsTabIndex) {
+          this.settingsTabIndex = tabIdx;
+          this.settingsRowIndex = 0;
+          this.updateSettingsUI();
+        }
+        const rows = Array.from(document.querySelectorAll(`.settings-group[data-group="${tab}"] [data-setting-row]`));
+        const rowIdx = rows.indexOf(row);
+        if (rowIdx >= 0 && rowIdx !== this.settingsRowIndex) {
+          this.settingsRowIndex = rowIdx;
+          window.soundEngine.playMenuMove();
+          this.updateSettingsUI();
+        }
+      });
+    });
+
+    this.updateSettingsUI();
 
     // Video Game Console Menu Mouse Hover & Click
     document.querySelectorAll('#command-menu-list .command-menu-item').forEach((item, idx) => {
@@ -2068,6 +2262,28 @@ class CyberSnakeGame {
     }
   }
 
+  // Only one console screen is visible at a time
+  openScreen(id) {
+    window.soundEngine.playMenuSelect();
+    this.screenReturnTo = (this.state === 'PAUSED') ? 'pause-modal' : 'start-modal';
+    document.querySelectorAll('.game-modal').forEach(m => m.classList.add('hidden'));
+    const target = document.getElementById(id);
+    if (target) target.classList.remove('hidden');
+    this.activeScreen = id;
+  }
+
+  closeScreen() {
+    if (!this.activeScreen) return;
+    const current = document.getElementById(this.activeScreen);
+    if (current) current.classList.add('hidden');
+    this.activeScreen = null;
+    const back = document.getElementById(this.screenReturnTo);
+    if (back) back.classList.remove('hidden');
+    window.soundEngine.playMenuMove();
+    if (this.screenReturnTo === 'pause-modal') this.updatePauseMenuUI();
+    else this.updateMenuUI();
+  }
+
   showModal(id) {
     window.soundEngine.playTactileClick();
     document.getElementById(id).classList.remove('hidden');
@@ -2078,9 +2294,71 @@ class CyberSnakeGame {
     document.getElementById(id).classList.add('hidden');
   }
 
-  showAchievementsModal() {
-    window.soundEngine.playTactileClick();
+  // PREFERENCES
+  switchSettingsTab(delta) {
+    window.soundEngine.playMenuMove();
+    this.settingsTabIndex = (this.settingsTabIndex + delta + 3) % 3;
+    this.settingsRowIndex = 0;
+    this.updateSettingsUI();
+  }
+
+  navigateSettings(delta) {
+    const tab = this.settingsTabs[this.settingsTabIndex];
+    const rows = document.querySelectorAll(`.settings-group[data-group="${tab}"] [data-setting-row]`);
+    if (rows.length === 0) return;
+    window.soundEngine.playMenuMove();
+    this.settingsRowIndex = (this.settingsRowIndex + delta + rows.length) % rows.length;
+    this.updateSettingsUI();
+  }
+
+  activateSettingsRow() {
+    const tab = this.settingsTabs[this.settingsTabIndex];
+    if (tab === 'visual') {
+      const keys = Object.keys(THEMES);
+      const idx = keys.indexOf(this.themeKey);
+      this.applyTheme(keys[(idx + 1) % keys.length]);
+      this.updateLanguageUI();
+      this.draw();
+      window.soundEngine.playMenuSelect();
+      return;
+    }
+    const rows = document.querySelectorAll(`.settings-group[data-group="${tab}"] [data-setting-row]`);
+    const row = rows[this.settingsRowIndex];
+    if (!row) return;
+    const input = row.querySelector('input');
+    const btn = row.querySelector('button');
+    if (input) {
+      input.checked = !input.checked;
+      input.dispatchEvent(new Event('change'));
+    } else if (btn) {
+      btn.click();
+    }
+    window.soundEngine.playMenuSelect();
+  }
+
+  updateSettingsUI() {
+    document.querySelectorAll('#settings-tabs .settings-tab').forEach((tab, idx) => {
+      tab.classList.toggle('active', idx === this.settingsTabIndex);
+    });
+
+    const activeTab = this.settingsTabs[this.settingsTabIndex];
+    document.querySelectorAll('.settings-group').forEach(group => {
+      group.classList.toggle('hidden', group.dataset.group !== activeTab);
+    });
+
+    const rows = document.querySelectorAll(`.settings-group[data-group="${activeTab}"] [data-setting-row]`);
+    rows.forEach((row, idx) => {
+      row.classList.toggle('active', idx === this.settingsRowIndex);
+    });
+
+    const label = document.getElementById('settings-tab-label');
+    if (label) label.textContent = activeTab.toUpperCase();
+  }
+
+  // MILESTONE LOG
+  showAchievementsModal(silent = false) {
     const listEl = document.getElementById('achievements-list');
+    if (!listEl) return;
     listEl.innerHTML = '';
 
     const t = I18N[this.lang];
@@ -2090,87 +2368,125 @@ class CyberSnakeGame {
       'ach_freeze', 'ach_ghost', 'ach_turbo'
     ];
 
-    allAchs.forEach(id => {
+    allAchs.forEach((id, idx) => {
       const data = t[id];
       const isUnlocked = this.unlockedAchievements.has(id);
 
-      const item = document.createElement('div');
-      item.className = `achievement-item ${isUnlocked ? 'unlocked' : 'locked'}`;
-      item.innerHTML = `
-        <div class="ach-info">
-          <div class="ach-name">${data.title}</div>
-          <div class="ach-desc">${data.desc}</div>
+      const tile = document.createElement('div');
+      tile.className = `achievement-tile ${isUnlocked ? 'unlocked' : 'locked'}`;
+      tile.dataset.achievementIndex = idx;
+      tile.innerHTML = `
+        <div class="tile-top">
+          <span>${String(idx + 1).padStart(2, '0')}</span>
+          <span>${isUnlocked ? 'COMPLETE' : 'LOCKED'}</span>
         </div>
-        <div class="ach-status">${isUnlocked ? 'COMPLETE' : 'LOCKED'}</div>
+        <div class="tile-name">${data.title}</div>
+        <div class="tile-desc">${data.desc}</div>
       `;
-      listEl.appendChild(item);
+      listEl.appendChild(tile);
     });
 
-    this.showModal('achievements-modal');
+    const done = allAchs.filter(id => this.unlockedAchievements.has(id)).length;
+    const progressEl = document.getElementById('ach-progress');
+    if (progressEl) progressEl.textContent = `${String(done).padStart(2, '0')} / ${String(allAchs.length).padStart(2, '0')}`;
+    const fill = document.getElementById('ach-progress-fill');
+    if (fill) fill.style.width = `${(done / allAchs.length) * 100}%`;
+
+    this.updateAchievementUI();
+    if (!silent) this.openScreen('achievements-modal');
   }
 
-  showCodexModal() {
-    window.soundEngine.playTactileClick();
+  navigateAchievements(delta) {
+    window.soundEngine.playMenuMove();
+    this.achievementIndex = (this.achievementIndex + delta + 11) % 11;
+    this.updateAchievementUI();
+  }
+
+  updateAchievementUI() {
+    document.querySelectorAll('#achievements-list .achievement-tile').forEach((tile, idx) => {
+      tile.classList.toggle('active', idx === this.achievementIndex);
+    });
+  }
+
+  // ENTITY ARCHIVE
+  showCodexModal(silent = false) {
+    const countEl = document.getElementById('codex-count');
+    if (countEl) countEl.textContent = `${String(this.codexEntities.length).padStart(2, '0')} / ${String(this.codexEntities.length).padStart(2, '0')}`;
+    this.renderCodexList();
+    if (!silent) this.openScreen('codex-modal');
+  }
+
+  renderCodexList() {
     const listEl = document.getElementById('codex-list');
+    if (!listEl) return;
     listEl.innerHTML = '';
 
     const t = I18N[this.lang];
-    const entities = [
-      { key: 'entity_core', type: 'core' },
-      { key: 'entity_solar', type: 'solar' },
-      { key: 'entity_flux', type: 'flux' },
-      { key: 'entity_magnet', type: 'magnet' },
-      { key: 'entity_ghost', type: 'ghost' },
-      { key: 'entity_hazard', type: 'hazard' }
-    ];
-
-    entities.forEach(item => {
-      const data = t[item.key] || { name: item.type, sub: '', desc: '', stats: '' };
+    this.codexEntities.forEach((item, idx) => {
+      const d = t[item.key] || { name: item.type };
       const row = document.createElement('div');
-      row.className = 'codex-item';
+      row.className = 'archive-row';
+      row.dataset.codexIndex = idx;
       row.innerHTML = `
-        <div class="codex-preview-box">
-          <canvas id="codex-canvas-${item.type}" width="104" height="104"></canvas>
-        </div>
-        <div class="codex-info">
-          <div class="codex-header-row">
-            <span class="codex-name">${data.name}</span>
-            <span class="codex-sub">${data.sub}</span>
-          </div>
-          <div class="codex-desc">${data.desc}</div>
-          <div class="codex-stats">${data.stats}</div>
-        </div>
+        <span class="archive-row-idx">${String(idx + 1).padStart(2, '0')}</span>
+        <span class="archive-row-name">${d.name}</span>
+        <span class="archive-row-tag">${item.tag}</span>
       `;
       listEl.appendChild(row);
     });
 
-    this.showModal('codex-modal');
+    this.updateCodexUI();
   }
 
-  renderCodexPreviews(now) {
-    const items = [
-      { id: 'codex-canvas-core', type: 'core' },
-      { id: 'codex-canvas-solar', type: 'solar' },
-      { id: 'codex-canvas-flux', type: 'flux' },
-      { id: 'codex-canvas-magnet', type: 'magnet' },
-      { id: 'codex-canvas-ghost', type: 'ghost' },
-      { id: 'codex-canvas-hazard', type: 'hazard' }
-    ];
+  navigateCodex(delta) {
+    window.soundEngine.playMenuMove();
+    const n = this.codexEntities.length;
+    this.codexIndex = (this.codexIndex + delta + n) % n;
+    this.updateCodexUI();
+  }
 
-    items.forEach(item => {
-      const c = document.getElementById(item.id);
-      if (!c) return;
-      const ctx = c.getContext('2d');
-      const w = c.width;
-      const h = c.height;
+  updateCodexUI() {
+    document.querySelectorAll('#codex-list .archive-row').forEach((row, idx) => {
+      row.classList.toggle('active', idx === this.codexIndex);
+    });
+    this.updateCodexDetail();
+  }
 
-      ctx.clearRect(0, 0, w, h);
-      ctx.save();
-      ctx.translate(w / 2, h / 2);
+  updateCodexDetail() {
+    const item = this.codexEntities[this.codexIndex];
+    if (!item) return;
+    const t = I18N[this.lang];
+    const d = t[item.key] || { name: item.type, sub: '', desc: '', stats: '' };
+    const tag = document.getElementById('codex-detail-tag');
+    if (tag) tag.textContent = item.tag;
+    const name = document.getElementById('codex-detail-name');
+    if (name) name.textContent = d.name;
+    const sub = document.getElementById('codex-detail-sub');
+    if (sub) sub.textContent = d.sub;
+    const desc = document.getElementById('codex-detail-desc');
+    if (desc) desc.textContent = d.desc;
+    const stats = document.getElementById('codex-detail-stats');
+    if (stats) stats.textContent = d.stats;
+    const idxEl = document.getElementById('codex-index');
+    if (idxEl) idxEl.textContent = `${String(this.codexIndex + 1).padStart(2, '0')} / ${String(this.codexEntities.length).padStart(2, '0')}`;
+  }
 
-      const radius = (w / 2) * 0.44;
+  renderCodexHero(now) {
+    const item = this.codexEntities[this.codexIndex];
+    if (!item) return;
+    const c = document.getElementById('codex-hero-canvas');
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    const w = c.width;
+    const h = c.height;
 
-      if (item.type === 'core') {
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+
+    const radius = (w / 2) * 0.44;
+
+    if (item.type === 'core') {
         const breath = 1.0 + Math.sin(now * 4.5) * 0.08;
         ctx.scale(breath, breath);
 
@@ -2310,8 +2626,7 @@ class CyberSnakeGame {
         ctx.strokeRect(-s / 2, -s / 2, s, s);
       }
 
-      ctx.restore();
-    });
+    ctx.restore();
   }
 
   toggleFullscreen() {
@@ -2332,6 +2647,7 @@ class CyberSnakeGame {
   returnToMainMenu() {
     window.soundEngine.playTactileClick();
     this.state = 'START';
+    this.activeScreen = null;
     document.querySelectorAll('.game-modal').forEach(m => m.classList.add('hidden'));
     document.getElementById('start-modal').classList.remove('hidden');
     document.getElementById('hud').classList.add('hidden');
