@@ -67,11 +67,46 @@ Hər təmasın çəkisi var — kamera, vaxt, səs və cihaz birlikdə reaksiya 
 - **Obyekt poolingu**: zərrə, dalğa və yazı obyektləri təkrar istifadə olunur — uzun sessiyada GC mikro-stopları yoxdur.
 - **Accessibility**: `prefers-reduced-motion` effektləri 30%-ə endirir; `TƏNZİMLƏMƏLƏR → TƏSİR EFFEKTLƏRİ` ilə tam söndürmək olar (localStorage-də saxlanır).
 
+### Turbo fazaları (`boost.js`)
+
+Sürət ani dəyişir (idarə dəqiqliyi toxunulmazdır), yalnız görüntü və səs rampalanır.
+
+| Faza | Görüntü | Səs: SAKİT (defolt) | Səs: TAM |
+|---|---|---|---|
+| Alışma | kiçik ağ haça dil bir dəfə çıxır, baş spring ilə uzanır, arxada yarım halqa, kamera zərbəsi | qısa yumşaq thump | sub thump + yuxarı qalxan hava |
+| Saxlama | speed streak-lər, nazik bədən, bədənlə axan işıq, kənarlarda sönən grid | — | loop: boğuq axın + yumşaq yanma çıtırtısı + sub, ambient sakitləşir |
+| Az enerji (<25) | streak və HUD zolağı qırıq-qırıq olur | tək yumşaq tık | tremolo sürətlənir, ton enir |
+| Buraxma | baş sıxılır, dalğa quyruğa gedir | — | enən hava (qısa toxunuşda daha sakit) |
+| Bitmə | quyruqda boz tüstü, HUD silkələnir | qısa kar ton | quru "flameout" |
+| Rədd | HUD silkələnir, astana tick-i qızarır | bir sakit tık | iki kar tık |
+| Hazır | başda bir dəfəlik halqa | — | sakit tək ping |
+
+Dalbadal basışlarda alışma səsi hər dəfə sakitləşir (minimum 30%) və təxminən hər 2.5 saniyəyə bir pillə bərpa olunur.
+
+Turbo yalnız **yeni basışla** yanır: enerji bitəndən sonra düyməni saxlamaq onu təkrar alışdırmır. Pause, ölüm, restart və fokus itkisi turbonu dərhal söndürür. `[T]` panelində `Boost FX` (görüntü, defolt 0.7) və `Boost SFX` (bütün turbo səsləri, çıtırtı daxil, defolt 0.6) ayrıca tənzimlənir.
+
 ### Canlı tuner
 
-Oyun əsnasında **`[T]`** basaraq GAME FEEL panelini açın: trauma, decay, impulse, zoom, hit-stop, slow-mo, post FX və flash dəyərlərini canlı dəyişib playtest edin. `RESET` defoltlara qaytarır, dəyərlər localStorage-də saxlanır.
+Oyun əsnasında **`[T]`** basaraq GAME FEEL panelini açın: trauma, decay, impulse, zoom, hit-stop, slow-mo, post FX, flash və boost dəyərlərini canlı dəyişib playtest edin. `RESET` defoltlara qaytarır, dəyərlər localStorage-də saxlanır.
 
 Texniki: trayma **kadr başına yox, saniyə başına** azalır (60/120/144 Hz eyni hissi verir), jitter təsadüfi random yerinə çoxlu sinüs dalğaları ilə hamar və təkrarsızdır.
+
+---
+
+## ♪ Səs profilləri
+
+`TƏNZİMLƏMƏLƏR → SƏS EFFEKTLƏRİ`: **BAĞLI / SAKİT / TAM**. Defolt **SAKİT**-dir, çünki oyun iş saatında, ortaq otaqda oynanır. Qayda: səs yalnız ekranın verə bilmədiyini deyir.
+
+| Hadisə | SAKİT |
+|---|---|
+| Yemək, gücləndirici, achievement | tək qısa ton, yuxarı notalar kəsilib |
+| Təhlükə və near-miss | səssiz, arenadakı reticle kifayətdir |
+| Agent sessiyasının başlaması / bitməsi | səssiz (çağırılmamış səs yoxdur) |
+| Oyun başlanğıcı | yalnız menyu təsdiqi |
+| Ölüm | bir yumşaq zərbə |
+| Ambient | bağlı (ayrıca açıla bilər, seçim yadda qalır) |
+
+Aşağıdakı **Təsir Sistemi** bölməsindəki zəngin səs təsvirləri **TAM** profilinə aiddir.
 
 ---
 

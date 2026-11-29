@@ -224,20 +224,6 @@ class ParticleSystem {
     this.spawnShockwave(x, y, color, 45 * speedMult, 0.4);
   }
 
-  // Smooth stardust wake behind snake head during velocity/turbo
-  spawnSpeedTrail(x, y, color = 'rgba(255, 255, 255, 0.5)') {
-    this.spawnParticle({
-      x: x + (Math.random() - 0.5) * 4,
-      y: y + (Math.random() - 0.5) * 4,
-      vx: (Math.random() - 0.5) * 0.4,
-      vy: (Math.random() - 0.5) * 0.4,
-      size: Math.random() * 1.8 + 0.6,
-      color,
-      life: 0.35,
-      drag: 0.93
-    });
-  }
-
   // Delicate evaporating motes when a pickup expires
   spawnEvaporate(x, y, color = '#ffffff') {
     for (let i = 0; i < 8; i++) {
