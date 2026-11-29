@@ -1471,29 +1471,48 @@ input:checked + .slider:before {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  min-width: 0;
   max-height: min(420px, 100%);
   gap: 6px;
   overflow-y: auto;
+  overflow-x: hidden;
   padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-hover) transparent;
+}
+
+.archive-list::-webkit-scrollbar {
+  width: 4px;
+}
+.archive-list::-webkit-scrollbar-thumb {
+  background: var(--border-hover);
+  border-radius: 4px;
 }
 
 .archive-row {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid transparent;
   background: rgba(255, 255, 255, 0.025);
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .archive-row:hover,
 .archive-row.active {
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.16);
-  transform: translateX(6px);
+}
+
+/* Selection marker lives inside the row — no translate, no horizontal scroll. */
+.archive-row.active {
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .archive-row-idx {
@@ -1504,12 +1523,17 @@ input:checked + .slider:before {
 }
 
 .archive-row-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 12px;
   font-weight: 600;
   color: var(--text-primary);
 }
 
 .archive-row-tag {
+  flex: 0 0 auto;
   margin-left: auto;
   font-size: 9px;
   font-weight: 600;

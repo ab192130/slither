@@ -102,6 +102,7 @@ Texniki: trayma **kadr başına yox, saniyə başına** azalır (60/120/144 Hz e
 | Yemək, gücləndirici, achievement | tək qısa ton, yuxarı notalar kəsilib |
 | Təhlükə və near-miss | səssiz, arenadakı reticle kifayətdir |
 | Agent sessiyasının başlaması / bitməsi | səssiz (çağırılmamış səs yoxdur) |
+| Rəqib agentin zərrə yeməsi | küt, aşağı tək ton (260 ms-lə limitli, yalnız oyunda) |
 | Oyun başlanğıcı | yalnız menyu təsdiqi |
 | Ölüm | bir yumşaq zərbə |
 | Ambient | bağlı (ayrıca açıla bilər, seçim yadda qalır) |
@@ -206,7 +207,8 @@ Onlar artıq **pickup uğrunda rəqabət edirlər**:
 - `signal` və `core` zərrələrini yığa bilərlər; yeyəndə kiçik partlayış + `SRC +1` yazısı görünür;
 - **gücləndiricilər** (`solar / flux / magnet / ghost`) onlara qadağandır — oyunçunun əlində qalır;
 - oyunçunun burnunun altındakı (≤4 xana) `core` zərrələrinə toxunmurlar;
-- hər rəqibin 1.1 s yemək cooldown-u var — arena "süpürülmür".
+- hər rəqibin 1.1 s yemək cooldown-u var — arena "süpürülmür"; yedikləri zərrənin yerinə dərhal yeni `core` doğulur, arena heç vaxt pickupsız qalmır.
+- rəqib yeyəndə oyunçununkindən aşağı, küt və qlobal olaraq 260 ms-lə limitlənmiş bir ton eşidilir (yalnız `PLAYING` və pəncərə fokusda olduqda); SAKİT profilində tək yumşaq ton, TAM profilində iki detunelənmiş pluck.
 
 Panel flash-ı aradan qaldırılıb: siyahı və hadisə lentinin HTML-i yalnız **dəyişəndə** DOM-a yazılır; giriş animasiyası çıxarılıb, yalnız faza nəbzi qalır.
 

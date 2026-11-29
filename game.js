@@ -1488,6 +1488,12 @@ class CyberSnakeGame {
         this.particles.spawnFloatingText(px, py - this.cellSize * 0.7, `${this.rivalLabel(r)} +1`, r.color, 10);
       }
       r.eatCooldown = 1.1;
+      // Audible only during play and only when the player is actually there;
+      // no sound behind their back, no noise on the attract screen.
+      if (this.state === 'PLAYING' && !document.hidden && document.hasFocus()) {
+        window.soundEngine.playRivalEat();
+      }
+      this.ensureFoodSupply();
       if (r.snake.length > 7) r.snake.pop();
     } else {
       r.snake.pop();
@@ -1864,6 +1870,14 @@ class CyberSnakeGame {
     const pxY = (pos.y + 0.5) * cellPx;
     const color = type === 'solar' ? '#f59e0b' : (type === 'flux' ? '#38bdf8' : (type === 'magnet' ? '#a855f7' : (type === 'ghost' ? 'rgba(255,255,255,0.7)' : '#ffffff')));
     this.particles.spawnShockwave(pxX, pxY, color, 28, 0.35);
+  }
+
+  // Rivals and natural expiry can drain the arena of motes. Always leave the
+  // player something to chase — a lost pickup must never soft-lock a session.
+  ensureFoodSupply() {
+    if (!this.foods || this.foods.length === 0 || !this.foods.some(f => f.type === 'core')) {
+      this.spawnFood('core');
+    }
   }
 
   getRandomEmptyCell() {
@@ -2420,9 +2434,9 @@ class CyberSnakeGame {
         this.particles.spawnEvaporate(pxX, pxY, color);
 
         this.foods.splice(i, 1);
-        if (this.foods.length === 0) this.spawnFood('core');
       }
     }
+    this.ensureFoodSupply();
 
     const currentInterval = this.getCurrentInterval();
 
@@ -3431,6 +3445,9 @@ class CyberSnakeGame {
         } else if (e.code === 'Enter' || e.code === 'Space') {
           e.preventDefault();
           this.executePauseMenuAction();
+        } else if (e.code === 'KeyP' || e.code === 'Escape') {
+          e.preventDefault();
+          this.togglePause();
         } else if (e.code === 'KeyF') {
           e.preventDefault();
           this.toggleFullscreen();

@@ -43,6 +43,7 @@ class SoundEngine {
     // Deterministic round-robin pitch variation — never random (sounds sloppy).
     this.variationCounters = {};
     this.eatRepeat = 0;
+    this.lastRivalEatAt = 0;
 
     this.loadPrefs();
   }
@@ -101,7 +102,8 @@ class SoundEngine {
     const seq = {
       click: [1, 1.03, 0.97, 1.06, 0.94],
       powerup: [1, 1.04, 0.96],
-      turbo: [1, 1.05, 0.95]
+      turbo: [1, 1.05, 0.95],
+      rival: [1, 1.06, 0.95, 1.03]
     }[key] || [1];
     const i = (this.variationCounters[key] || 0) % seq.length;
     this.variationCounters[key] = i + 1;
@@ -337,6 +339,26 @@ class SoundEngine {
     overtone.start(now);
     osc.stop(now + 0.4);
     overtone.stop(now + 0.25);
+  }
+
+  // A rival agent taking a mote: low, muted and globally rate-limited, so
+  // busy sessions never turn the arena into a bell tower. Distinct from the
+  // player's rising chime — this says "someone else scored", not "you did".
+  playRivalEat() {
+    if (!this.sfxEnabled) return;
+    const nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    if (nowMs - this.lastRivalEatAt < 260) return;
+    this.lastRivalEatAt = nowMs;
+    this.ensureContext();
+    if (!this.ctx) return;
+
+    const v = this.variation('rival');
+    if (this.isQuiet) {
+      this.tone({ from: 196 * v, to: 150 * v, dur: 0.1, peak: 0.075, type: 'triangle' });
+      return;
+    }
+    this.tone({ from: 261.63 * v, to: 220 * v, dur: 0.13, peak: 0.085, type: 'triangle' });
+    this.tone({ from: 392 * v, to: 330 * v, dur: 0.11, peak: 0.045, delay: 0.05 });
   }
 
   // Solar Core / Super Entity chime (lush major chord arpeggio)
