@@ -258,21 +258,32 @@
           <span class="af-phase-label" id="af-phase-label">AGENT YOXDUR</span>
           <span class="af-phase-age" id="af-phase-age"></span>
         </div>
-        <div class="af-sessions" id="af-sessions"></div>
+        <div class="af-section" id="af-section-sessions">
+          <div class="af-section-title">SESSİYA REYESTRİ</div>
+          <div class="af-sessions" id="af-sessions"></div>
+        </div>
         <div class="af-metrics">
           <span class="af-metric"><i>ÜMUMİ</i><b id="af-total">0</b></span>
           <span class="af-metric"><i>AKTİV</i><b id="af-agents">0</b></span>
           <span class="af-metric"><i>GÖZL.</i><b id="af-idle">0</b></span>
           <span class="af-metric"><i>BİTİB</i><b id="af-done">0</b></span>
         </div>
-        <div class="af-log" id="af-log" aria-live="off"></div>`;
-      const wrapper = document.getElementById('canvas-wrapper') || document.body;
+        <div class="af-section" id="af-section-log">
+          <div class="af-section-title">HADİSƏ LENTİ</div>
+          <div class="af-log" id="af-log" aria-live="off"></div>
+        </div>`;
+      const rail = document.getElementById('left-rail');
+      const wrapper = rail || document.getElementById('canvas-wrapper') || document.body;
       wrapper.appendChild(panel);
     }
     applyVisibility();
   }
 
-  function applyVisibility() { if (panel) panel.classList.toggle('is-hidden', !visible); }
+  function applyVisibility() {
+    if (panel) panel.classList.toggle('is-hidden', !visible);
+    const sidebar = document.getElementById('left-sidebar');
+    if (sidebar) sidebar.classList.toggle('is-collapsed', !visible);
+  }
   function toggle() {
     visible = !visible;
     applyVisibility();
@@ -405,6 +416,18 @@
   function boot() {
     state.transport = transportKind();
     buildPanel();
+    const sidebar = document.getElementById('left-sidebar');
+    if (sidebar) sidebar.querySelectorAll('[data-ide-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const action = btn.dataset.ideAction;
+        if (action === 'toggle') { toggle(); return; }
+        if (!visible) toggle();
+        requestAnimationFrame(() => {
+          const target = document.getElementById(action === 'sessions' ? 'af-section-sessions' : 'af-section-log');
+          if (target) target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        });
+      });
+    });
     connect();
     setInterval(() => { refreshGlobalPhase(); dirty = true; }, 250);
     window.addEventListener('keydown', (e) => {

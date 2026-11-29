@@ -511,22 +511,43 @@ class CyberSnakeGame {
 
   resizeCanvas() {
     const container = document.getElementById('canvas-wrapper');
-    const width = (container && container.clientWidth) ? container.clientWidth : (window.innerWidth || 800);
-    const height = (container && container.clientHeight) ? container.clientHeight : (window.innerHeight || 800);
+    const width = Math.max(240, Math.floor((container && container.clientWidth) || window.innerWidth || 800));
+    const height = Math.max(240, Math.floor((container && container.clientHeight) || window.innerHeight || 800));
 
-    // Expansive viewport sizing: fills modern desktop & laptop screens comfortably
-    const minDim = Math.min(width * 0.96, height * 0.94);
-    const targetSize = Math.max(300, Math.min(1350, minDim));
+    // The arena fills every pixel beside the sidebar. Cell size stays anchored
+    // to the shorter side; column/row counts follow the actual aspect ratio.
+    const baseCell = Math.max(16, Math.min(width, height) / 26);
+    const cols = Math.max(12, Math.round(width / baseCell));
+    const rows = Math.max(12, Math.round(height / baseCell));
+    const gridChanged = cols !== this.gridWidth || rows !== this.gridHeight;
+    this.gridWidth = cols;
+    this.gridHeight = rows;
 
-    this.canvas.width = targetSize * this.dpr;
-    this.canvas.height = targetSize * this.dpr;
+    this.canvas.width = Math.round(width * this.dpr);
+    this.canvas.height = Math.round(height * this.dpr);
+    this.canvas.style.width = `${width}px`;
+    this.canvas.style.height = `${height}px`;
 
-    this.canvas.style.width = `${targetSize}px`;
-    this.canvas.style.height = `${targetSize}px`;
+    // Cover the whole frame; the shorter axis differs by <2%, invisible in play.
+    this.cellSize = Math.max(this.canvas.width / cols, this.canvas.height / rows);
 
-    document.documentElement.style.setProperty('--canvas-size', `${targetSize}px`);
+    if (gridChanged) {
+      const clamp = (p) => {
+        if (!p || typeof p.x !== 'number' || typeof p.y !== 'number') return;
+        p.x = Math.max(0, Math.min(cols - 1, p.x));
+        p.y = Math.max(0, Math.min(rows - 1, p.y));
+      };
+      (this.snake || []).forEach(clamp);
+      (this.prevSnake || []).forEach(clamp);
+      (this.foods || []).forEach(clamp);
+      (this.hazards || []).forEach(clamp);
+      (this.agentRivals || []).forEach(r => {
+        (r.snake || []).forEach(clamp);
+        (r.prevSnake || []).forEach(clamp);
+      });
+    }
 
-    this.cellSize = (targetSize * this.dpr) / this.gridWidth;
+    document.documentElement.style.setProperty('--canvas-size', `${Math.min(width, height)}px`);
   }
 
   applyTheme(themeKey) {
@@ -3189,6 +3210,7 @@ class CyberSnakeGame {
   bindEvents() {
     window.addEventListener('resize', () => {
       this.resizeCanvas();
+      this.initPostFx();
       this.draw();
     });
 

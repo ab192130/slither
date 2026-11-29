@@ -16,10 +16,23 @@
 
   <!-- App Wrapper -->
   <div id="game-container">
-    
-    <!-- Main Viewport -->
-    <div id="canvas-wrapper">
-      <canvas id="game-canvas"></canvas>
+    <div id="app-shell">
+
+      <!-- IDE chrome: docked sidebar, not a floating card -->
+      <aside id="left-sidebar" class="ide-sidebar">
+        <div class="ide-activity-bar" aria-label="Sidebar actions">
+          <button class="ide-activity-btn active" type="button" data-ide-action="toggle" title="NEURAL LINK [G]">◈</button>
+          <button class="ide-activity-btn" type="button" data-ide-action="sessions" title="Sessiyalar">☷</button>
+          <button class="ide-activity-btn" type="button" data-ide-action="events" title="Hadisələr">≡</button>
+          <span class="ide-activity-spacer"></span>
+          <span class="ide-activity-foot">G</span>
+        </div>
+        <div id="left-rail" class="ide-panel"></div>
+      </aside>
+
+      <!-- Main Viewport: arena -->
+      <div id="canvas-wrapper">
+        <canvas id="game-canvas"></canvas>
 
       <!-- In-game HUD: lives inside the canvas frame, below every modal.
            Identity / state / resources. Decorative, never interactive. -->
@@ -430,6 +443,7 @@
         </div>
       </div>
 
+      </div>
     </div>
 
     <!-- Mobile Virtual Controls -->
