@@ -2,8 +2,18 @@
  * SLITHER — AGENT LINK (browser / Tauri / Electrobun client)
  * ------------------------------------------------------------------
  * Reads a persistent session registry, not just a live event stream:
- * every Claude session stays visible as AKTİV / GÖZLƏYİR / BİTDİ,
+ * every Claude session stays visible as working / waiting / done,
  * with its real name and project. METADATA ONLY — no prompts or code.
+ *
+ * Sidebar layout (top → bottom):
+ *   header        NEURAL LINK + connection dot
+ *   status        one sentence + segmented bar (replaces banner + counters)
+ *   registry      sessions grouped by phase, scrolls, fills the height
+ *   recent        last few events, pinned to the bottom
+ *
+ * Each session owns ONE identity hue (hashed from its id). The same hue
+ * marks its sidebar row, its rival ribbon and its arena label. Phase is
+ * encoded by glyph shape, never by hue.
  */
 
 (function () {
@@ -13,8 +23,8 @@
   const params = new URLSearchParams(window.location.search);
   const URL_OVERRIDE = params.get('agentBridge');
   const STORAGE_KEY = 'slither_agent_feed_v2';
-  const SESSION_LIMIT = 4;
-  const EVENT_LIMIT = 3;
+  const DONE_OPEN_KEY = 'slither_agent_done_open';
+  const EVENT_LIMIT = 5;
 
   function transportKind() {
     const bridge = window.__AGENT_BRIDGE__;
@@ -23,6 +33,7 @@
     return 'sse';
   }
 
+  // Tool hues live on arena motes only — never in the sidebar.
   const TOOL_COLORS = {
     Read: '#38bdf8', Write: '#a3e635', Edit: '#a3e635', MultiEdit: '#a3e635',
     Bash: '#f59e0b', Grep: '#c084fc', Glob: '#c084fc', WebFetch: '#22d3ee',
@@ -30,21 +41,91 @@
     TodoWrite: '#94a3b8', MCP: '#67e8f9', tool: '#e4e4e7'
   };
 
+  // Session identity palette: six hues chosen to stay distinct as 8px dots
+  // on near-black. Red is reserved for faults, amber for the player.
+  const IDENTITY = ['#22d3ee', '#a3e635', '#f472b6', '#a78bfa', '#60a5fa', '#fde047'];
+  const FAULT_COLOR = '#f87171';
+  const assigned = new Map();
+
+  function hashIndex(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0) % IDENTITY.length;
+  }
+
+  // A session keeps its hue for the life of the app. A new session starts
+  // from its hashed slot and probes for a hue no open session is using, so
+  // up to six open sessions never share a colour.
+  function colorFor(id) {
+    const key = String(id || '');
+    if (assigned.has(key)) return assigned.get(key);
+    const inUse = new Set();
+    for (const [sid, c] of assigned) {
+      const s = state.sessions.get(sid);
+      if (!s || s.status !== 'done') inUse.add(c);
+    }
+    const start = hashIndex(key);
+    let color = IDENTITY[start];
+    for (let i = 0; i < IDENTITY.length; i++) {
+      const c = IDENTITY[(start + i) % IDENTITY.length];
+      if (!inUse.has(c)) { color = c; break; }
+    }
+    assigned.set(key, color);
+    return color;
+  }
+
+  // Session names end in their unique suffix (boriaui-df / boriaui-e6), so
+  // shorten from the middle and keep the tail.
+  function shortName(name) {
+    const n = String(name || '');
+    return n.length > 11 ? n.slice(0, 6) + '…' + n.slice(-4) : n;
+  }
+
+  // Kept for backward compatibility with game.js consumers.
   const PHASE = {
-    start: { label: 'BAŞLADI', mark: '+', color: '#67e8f9' },
-    active: { label: 'İŞLƏYİR', mark: '●', color: '#a3e635' },
-    idle: { label: 'GÖZLƏYİR', mark: '○', color: '#94a3b8' },
-    fault: { label: 'XƏTA', mark: '!', color: '#f87171' },
-    done: { label: 'BİTDİ', mark: '✓', color: '#fbbf24' }
+    start: { label: 'start', mark: '+', color: '#67e8f9' },
+    active: { label: 'active', mark: '●', color: '#a3e635' },
+    idle: { label: 'idle', mark: '○', color: '#94a3b8' },
+    fault: { label: 'fault', mark: '!', color: FAULT_COLOR },
+    done: { label: 'done', mark: '✓', color: '#fbbf24' }
   };
 
-  const GLOBAL = {
-    offline: { text: 'BAĞLANTI YOXDUR', mark: '○' },
-    idle: { text: 'AGENT YOXDUR', mark: '○' },
-    work: { text: 'AGENT İŞLƏYİR', mark: '●' },
-    waiting: { text: 'SESSİYA AÇIQ · GÖZLƏYİR', mark: '○' },
-    done: { text: 'SESSİYA BİTDİ', mark: '✓' }
+  const STRINGS = {
+    az: {
+      groupWork: 'İŞLƏYİR', groupIdle: 'GÖZLƏYİR', groupDone: 'BİTDİ',
+      work: 'işləyir', idle: 'gözləyir', done: 'bitdi',
+      offline: 'Bridge bağlı deyil', retry: 'Yenidən qoş',
+      none: 'Hələ Claude sessiyası yoxdur',
+      noneHint: 'Claude Code-da sessiya açanda burada görünəcək.',
+      recent: 'SON HADİSƏLƏR', logEmpty: 'Hadisə yoxdur',
+      started: 'başladı', ended: 'bitdi',
+      tools: 'alət', faults: 'xəta',
+      online: 'Qoşulub', offlineDot: 'Qoşulmayıb',
+      toggle: 'Agent paneli'
+    },
+    en: {
+      groupWork: 'WORKING', groupIdle: 'WAITING', groupDone: 'DONE',
+      work: 'working', idle: 'waiting', done: 'done',
+      offline: 'Bridge offline', retry: 'Reconnect',
+      none: 'No Claude sessions yet',
+      noneHint: 'Open a session in Claude Code and it shows up here.',
+      recent: 'RECENT', logEmpty: 'No events yet',
+      started: 'started', ended: 'finished',
+      tools: 'tools', faults: 'faults',
+      online: 'Connected', offlineDot: 'Not connected',
+      toggle: 'Agent panel'
+    }
   };
+
+  function currentLang() {
+    const g = window.game;
+    if (g && STRINGS[g.lang]) return g.lang;
+    try {
+      const l = localStorage.getItem('slither_lang');
+      if (STRINGS[l]) return l;
+    } catch (_) {}
+    return 'az';
+  }
 
   const state = {
     connected: false,
@@ -60,20 +141,27 @@
     globalPhase: 'idle',
     globalPhaseAt: Date.now(),
     sessions: new Map(),
-    history: []
+    history: [],
+    hoverId: null
   };
 
   const listeners = new Map();
   let source = null;
   let panel = null;
   let visible = true;
+  let doneOpen = false;
   let dirty = true;
   let reconnectTimer = null;
   let pollTimer = null;
-  let lastSessionsHtml = '';
+  let lang = null;
+  let lastStatusHtml = '';
   let lastLogHtml = '';
 
+  const els = {};
+  const rowEls = new Map();
+
   try { visible = localStorage.getItem(STORAGE_KEY) !== '0'; } catch (_) {}
+  try { doneOpen = localStorage.getItem(DONE_OPEN_KEY) === '1'; } catch (_) {}
 
   function endpoint() {
     if (URL_OVERRIDE) return URL_OVERRIDE;
@@ -106,12 +194,20 @@
     setGlobalPhase('idle');
   }
 
+  function setStatus(s, status) {
+    if (s.status !== status) {
+      // A phase change earns one short flash on the row — never a loop.
+      if (s.status) s.flashUntil = performance.now() + 650;
+      s.status = status;
+    }
+  }
+
   function getSession(id, meta) {
     const key = String(id || 'unknown');
     let s = state.sessions.get(key);
     if (!s) {
-      s = { id: key, name: key, project: '', status: 'idle', sub: false,
-        startedAt: Date.now(), lastSeenAt: Date.now(), endedAt: 0, tools: 0, faults: 0 };
+      s = { id: key, name: key, project: '', status: '', sub: false, flashUntil: 0,
+        startedAt: Date.now(), lastSeenAt: Date.now(), lastToolAt: 0, endedAt: 0, tools: 0, faults: 0 };
       state.sessions.set(key, s);
     }
     if (meta) {
@@ -122,8 +218,9 @@
     return s;
   }
 
-  function pushHistory(label, detail, phase, ts) {
-    state.history.unshift({ label, detail, phase, ts: ts || Date.now() });
+  function pushHistory(entry) {
+    entry.ts = entry.ts || Date.now();
+    state.history.unshift(entry);
     if (state.history.length > EVENT_LIMIT * 4) state.history.length = EVENT_LIMIT * 4;
     dirty = true;
   }
@@ -140,10 +237,10 @@
 
       case 'session.start': {
         const s = getSession(data.session, data);
-        s.status = 'start';
+        setStatus(s, 'start');
         s.startedAt = Date.now();
         s.lastSeenAt = Date.now();
-        pushHistory(PHASE.start.label, data.name || s.name, 'start', data.ts);
+        pushHistory({ kind: 'start', sid: s.id, ts: data.ts });
         refreshGlobalPhase();
         dispatch('session.start', data);
         break;
@@ -151,9 +248,9 @@
 
       case 'session.end': {
         const s = getSession(data.session, data);
-        s.status = 'done';
+        setStatus(s, 'done');
         s.endedAt = Date.now();
-        pushHistory(PHASE.done.label, data.name || s.name, 'done', data.ts);
+        pushHistory({ kind: 'done', sid: s.id, ts: data.ts });
         refreshGlobalPhase();
         dispatch('session.end', data);
         break;
@@ -161,10 +258,11 @@
 
       case 'tool.use': {
         const s = getSession(data.session, data);
-        s.status = 'active';
-        s.lastSeenAt = Date.now();
+        setStatus(s, 'active');
+        s.lastSeenAt = s.lastToolAt = Date.now();
         s.tools++;
         state.lastEvent = data;
+        dirty = true;
         dispatch('tool.use', data);
         break;
       }
@@ -172,14 +270,14 @@
       case 'tool.result': {
         const s = getSession(data.session, data);
         const ok = data.ok !== false;
-        s.status = ok ? 'active' : 'fault';
-        s.lastSeenAt = Date.now();
+        setStatus(s, ok ? 'active' : 'fault');
+        s.lastSeenAt = s.lastToolAt = Date.now();
         s.tools++;
         if (!ok) s.faults++;
         state.lastEvent = data;
         state.toolTotal++;
         if (!ok) state.failTotal++;
-        pushHistory(data.tool || 'tool', (ok ? '✓ ' : '✕ ') + (data.name || s.name), ok ? 'active' : 'fault', data.ts);
+        pushHistory({ kind: 'tool', tool: data.tool || 'tool', ok, sid: s.id, ts: data.ts });
         refreshGlobalPhase();
         dispatch('tool.result', data);
         break;
@@ -203,16 +301,18 @@
           const s = getSession(a.id, a);
           seen.add(s.id);
           // Snapshot status is authoritative — it comes from the registry.
-          s.status = a.status || s.status;
+          setStatus(s, a.status || s.status || 'idle');
           s.tools = a.tools || 0;
           s.faults = a.faults || 0;
-          s.lastSeenAt = Date.now() - (a.lastSeen || 0);
-          s.endedAt = a.status === 'done' ? Date.now() - (a.endedAt || 0) : 0;
+          // Tauri sends "ms ago"; bridge.js sends an absolute epoch. Accept both.
+          const at = (v) => (v > 1e12 ? v : Date.now() - (v || 0));
+          s.lastSeenAt = at(a.lastSeen);
+          s.endedAt = a.status === 'done' ? at(a.endedAt) : 0;
         }
         // A session missing from the registry was closed externally.
         for (const [id, s] of state.sessions) {
           if (!seen.has(id) && s.status !== 'done') {
-            s.status = 'done';
+            setStatus(s, 'done');
             s.endedAt = Date.now();
           }
         }
@@ -238,131 +338,295 @@
     return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
+  function phaseKey(status) {
+    if (status === 'active' || status === 'start' || status === 'fault') return 'work';
+    if (status === 'done') return 'done';
+    return 'idle';
+  }
+
+  // --- PANEL ---------------------------------------------------------
+
+  function makeGroupHead(key, collapsible) {
+    const el = document.createElement(collapsible ? 'button' : 'div');
+    el.className = 'af-group-head' + (collapsible ? ' is-collapsible' : '');
+    if (collapsible) {
+      el.type = 'button';
+      el.dataset.afAction = 'toggle-done';
+    }
+    el.innerHTML = (collapsible
+      ? '<svg class="af-chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 2l3 3-3 3"/></svg>'
+      : '') + '<span class="af-group-label"></span><span class="af-group-n"></span>';
+    el.dataset.group = key;
+    return el;
+  }
+
   function buildPanel() {
     if (panel && document.getElementById('agent-feed')) return;
     panel = document.getElementById('agent-feed');
     if (!panel) {
-      panel = document.createElement('aside');
+      panel = document.createElement('section');
       panel.id = 'agent-feed';
       panel.className = 'agent-feed';
       panel.setAttribute('aria-label', 'Claude Code session registry');
       panel.innerHTML = `
-        <div class="af-head">
-          <span class="af-dot" aria-hidden="true"></span>
+        <header class="af-head">
           <span class="af-title">NEURAL LINK</span>
-          <span class="af-conn" id="af-conn">OFFLINE</span>
-          <kbd class="af-key">G</kbd>
+          <span class="af-dot" id="af-dot" role="img"></span>
+        </header>
+        <div class="af-status">
+          <div class="af-status-line" id="af-status-line"></div>
+          <div class="af-bar" id="af-bar" aria-hidden="true">
+            <i class="is-work"></i><i class="is-idle"></i><i class="is-done"></i>
+          </div>
         </div>
-        <div class="af-phase" id="af-phase">
-          <span class="af-phase-mark" id="af-phase-mark">○</span>
-          <span class="af-phase-label" id="af-phase-label">AGENT YOXDUR</span>
-          <span class="af-phase-age" id="af-phase-age"></span>
-        </div>
-        <div class="af-section" id="af-section-sessions">
-          <div class="af-section-title">SESSİYA REYESTRİ</div>
-          <div class="af-sessions" id="af-sessions"></div>
-        </div>
-        <div class="af-metrics">
-          <span class="af-metric"><i>ÜMUMİ</i><b id="af-total">0</b></span>
-          <span class="af-metric"><i>AKTİV</i><b id="af-agents">0</b></span>
-          <span class="af-metric"><i>GÖZL.</i><b id="af-idle">0</b></span>
-          <span class="af-metric"><i>BİTİB</i><b id="af-done">0</b></span>
-        </div>
-        <div class="af-section" id="af-section-log">
-          <div class="af-section-title">HADİSƏ LENTİ</div>
+        <div class="af-registry" id="af-registry"></div>
+        <footer class="af-recent">
+          <div class="af-caption" id="af-recent-title"></div>
           <div class="af-log" id="af-log" aria-live="off"></div>
-        </div>`;
+        </footer>`;
       const rail = document.getElementById('left-rail');
       const wrapper = rail || document.getElementById('canvas-wrapper') || document.body;
       wrapper.appendChild(panel);
     }
+
+    els.dot = document.getElementById('af-dot');
+    els.statusLine = document.getElementById('af-status-line');
+    els.bar = document.getElementById('af-bar');
+    els.barSegs = els.bar ? els.bar.querySelectorAll('i') : [];
+    els.registry = document.getElementById('af-registry');
+    els.recentTitle = document.getElementById('af-recent-title');
+    els.log = document.getElementById('af-log');
+    els.heads = { work: makeGroupHead('work'), idle: makeGroupHead('idle'), done: makeGroupHead('done', true) };
+    els.empty = document.createElement('div');
+    els.empty.className = 'af-empty';
+    els.empty.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15c3 0 3-6 6-6s3 6 6 6 3-6 6-6"/></svg>' +
+      '<b></b><span></span>';
+
+    // Event delegation survives row re-renders.
+    panel.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-af-action]');
+      if (!btn) return;
+      const action = btn.dataset.afAction;
+      if (action === 'toggle-done') {
+        doneOpen = !doneOpen;
+        try { localStorage.setItem(DONE_OPEN_KEY, doneOpen ? '1' : '0'); } catch (_) {}
+        dirty = true;
+      } else if (action === 'retry') {
+        connect();
+      }
+    });
+    els.registry.addEventListener('mouseover', (e) => {
+      const row = e.target.closest('.af-row');
+      setHover(row ? row.dataset.sid : null, 'row');
+    });
+    els.registry.addEventListener('mouseleave', () => setHover(null, 'row'));
+
     applyVisibility();
+  }
+
+  // Hover is shared by the sidebar (rows) and the arena (ribbons). A source
+  // can only clear a hover it set, so the two never fight each other.
+  let hoverSrc = null;
+  function setHover(id, src) {
+    id = id || null;
+    if (!id && hoverSrc && src !== hoverSrc) return;
+    if (state.hoverId === id) return;
+    state.hoverId = id;
+    hoverSrc = id ? src : null;
+    dirty = true;
+    if (id && src === 'arena' && visible) {
+      const row = rowEls.get(id);
+      if (row && row.isConnected) row.scrollIntoView({ block: 'nearest' });
+    }
   }
 
   function applyVisibility() {
     if (panel) panel.classList.toggle('is-hidden', !visible);
     const sidebar = document.getElementById('left-sidebar');
-    if (sidebar) sidebar.classList.toggle('is-collapsed', !visible);
+    if (sidebar) {
+      sidebar.classList.toggle('is-collapsed', !visible);
+      sidebar.querySelectorAll('[data-ide-action="toggle"]').forEach((btn) => {
+        btn.classList.toggle('active', visible);
+        btn.setAttribute('aria-pressed', visible ? 'true' : 'false');
+      });
+    }
   }
+
   function toggle() {
     visible = !visible;
     applyVisibility();
     try { localStorage.setItem(STORAGE_KEY, visible ? '1' : '0'); } catch (_) {}
   }
 
+  function applyLanguage(t) {
+    els.recentTitle.textContent = t.recent;
+    els.heads.work.querySelector('.af-group-label').textContent = t.groupWork;
+    els.heads.idle.querySelector('.af-group-label').textContent = t.groupIdle;
+    els.heads.done.querySelector('.af-group-label').textContent = t.groupDone;
+    els.empty.querySelector('b').textContent = t.none;
+    els.empty.querySelector('span').textContent = t.noneHint;
+    document.querySelectorAll('[data-ide-action="toggle"]').forEach((btn) => {
+      btn.title = `${t.toggle} [G]`;
+      btn.setAttribute('aria-label', t.toggle);
+    });
+    lastStatusHtml = lastLogHtml = '';
+  }
+
+  function setText(el, v) {
+    if (el.textContent !== v) el.textContent = v;
+  }
+
+  function rowFor(s) {
+    let el = rowEls.get(s.id);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'af-row';
+      el.dataset.sid = s.id;
+      el.innerHTML = '<span class="af-glyph" aria-hidden="true"></span>' +
+        '<span class="af-name"></span><span class="af-age"></span>' +
+        '<span class="af-project"></span><span class="af-meter" aria-hidden="true"></span>';
+      el._name = el.children[1];
+      el._age = el.children[2];
+      el._project = el.children[3];
+      el._meter = el.children[4];
+      rowEls.set(s.id, el);
+    }
+    return el;
+  }
+
+  function updateRow(el, s, t, now, nowPerf) {
+    const phase = phaseKey(s.status);
+    const key = s.status === 'fault' ? 'fault' : (phase === 'work' ? 'active' : phase);
+    const cls = 'af-row is-' + key +
+      (s.project ? ' has-project' : '') +
+      (state.hoverId === s.id ? ' is-hover' : '') +
+      (nowPerf < s.flashUntil ? ' is-flash' : '');
+    if (el.className !== cls) el.className = cls;
+
+    const color = colorFor(s.id);
+    if (el._color !== color) { el.style.setProperty('--sc', color); el._color = color; }
+
+    setText(el._name, (s.sub ? '· ' : '') + s.name);
+    setText(el._project, s.project || '');
+    setText(el._age, s.status === 'done' ? age(now - s.endedAt) : age(now - s.lastSeenAt));
+
+    // The meter draws only while tool calls are actually landing.
+    const energy = key === 'active' || key === 'fault'
+      ? Math.max(0, 1 - (now - (s.lastToolAt || s.lastSeenAt)) / 9000) : 0;
+    const e = energy.toFixed(2);
+    if (el._e !== e) { el._meter.style.transform = `scaleX(${e})`; el._e = e; }
+
+    const title = `${s.name}${s.project ? '\n' + s.project : ''}\n${s.tools} ${t.tools} · ${s.faults} ${t.faults}`;
+    if (el.title !== title) el.title = title;
+  }
+
   function render() {
-    if (!panel || !dirty) return;
+    if (!panel || !dirty || !els.registry) return;
     dirty = false;
 
-    const connEl = document.getElementById('af-conn');
-    const phaseLabel = document.getElementById('af-phase-label');
-    const phaseMark = document.getElementById('af-phase-mark');
-    const phaseAge = document.getElementById('af-phase-age');
-    const sessionsEl = document.getElementById('af-sessions');
-    const logEl = document.getElementById('af-log');
-    if (!connEl || !phaseLabel || !sessionsEl || !logEl) return;
+    const l = currentLang();
+    const t = STRINGS[l];
+    if (l !== lang) { lang = l; applyLanguage(t); }
+
+    const now = Date.now();
+    const nowPerf = performance.now();
 
     panel.classList.toggle('is-online', state.connected);
     panel.dataset.phase = state.globalPhase;
-    connEl.textContent = !state.connected ? 'OFFLINE' : (state.transport === 'sse' ? 'LIVE' : 'DESKTOP');
+    els.dot.title = state.connected
+      ? `${t.online} · ${state.transport === 'sse' ? 'LIVE' : 'DESKTOP'}`
+      : t.offlineDot;
+    els.dot.setAttribute('aria-label', els.dot.title);
 
-    const g = GLOBAL[state.globalPhase] || GLOBAL.idle;
-    phaseLabel.textContent = g.text;
-    phaseMark.textContent = g.mark;
-    phaseAge.textContent = state.globalPhase === 'idle' ? '' : age(Date.now() - state.globalPhaseAt);
+    // Group sessions. Counts come from the same list the user sees,
+    // so the status line can never disagree with the registry.
+    const groups = { work: [], idle: [], done: [] };
+    for (const s of state.sessions.values()) groups[phaseKey(s.status)].push(s);
+    groups.work.sort((a, b) => b.lastSeenAt - a.lastSeenAt);
+    groups.idle.sort((a, b) => b.lastSeenAt - a.lastSeenAt);
+    groups.done.sort((a, b) => b.endedAt - a.endedAt);
+    const n = { work: groups.work.length, idle: groups.idle.length, done: groups.done.length };
+    const total = n.work + n.idle + n.done;
 
-    const rank = { active: 0, start: 0, fault: 0, idle: 1, done: 2 };
-    const ordered = [...state.sessions.values()].sort((a, b) =>
-      (rank[a.status] ?? 3) - (rank[b.status] ?? 3) || b.lastSeenAt - a.lastSeenAt
-    );
-    const shown = ordered.slice(0, SESSION_LIMIT);
-    const sessionsHtml = shown.length ? shown.map(s => {
-      const p = PHASE[s.status] || PHASE.idle;
-      const energy = s.status === 'active' || s.status === 'fault'
-        ? Math.max(0, 1 - (Date.now() - s.lastSeenAt) / 9000) : 0;
-      const ageText = s.status === 'done' ? age(Date.now() - s.endedAt) : age(Date.now() - s.lastSeenAt);
-      return `<div class="af-session is-${s.status}" style="--af-color:${p.color}">` +
-        `<span class="af-sp" aria-hidden="true">${p.mark}</span>` +
-        `<div class="af-sess-main">` +
-          `<div class="af-sess-line">` +
-            `<span class="af-name">${escapeHtml(s.name)}${s.sub ? '·' : ''}</span>` +
-            `<span class="af-ph">${p.label}</span>` +
-            `<span class="af-age">${ageText}</span>` +
-          `</div>` +
-          (s.project ? `<div class="af-project">${escapeHtml(s.project)}</div>` : '') +
-          `<span class="af-meter"><i style="width:${Math.round(energy * 100)}%"></i></span>` +
-        `</div></div>`;
-    }).join('') + (ordered.length > shown.length
-      ? `<div class="af-more">+${ordered.length - shown.length} sessiya daha</div>` : '')
-      : '<div class="af-empty">Hələ sessiya qeydə alınmayıb</div>';
-    if (sessionsHtml !== lastSessionsHtml) {
-      sessionsEl.innerHTML = sessionsHtml;
-      lastSessionsHtml = sessionsHtml;
+    // Status line + segmented bar.
+    let statusHtml;
+    if (!state.connected) {
+      statusHtml = `<span class="af-status-off">${escapeHtml(t.offline)}</span>` +
+        `<button type="button" class="af-link" data-af-action="retry">${escapeHtml(t.retry)}</button>`;
+    } else if (!total) {
+      statusHtml = `<span>${escapeHtml(t.none)}</span>`;
+    } else {
+      statusHtml = [['work', t.work], ['idle', t.idle], ['done', t.done]]
+        .filter(([k]) => n[k] > 0)
+        .map(([k, label]) => `<span class="af-count is-${k}"><b>${n[k]}</b> ${escapeHtml(label)}</span>`)
+        .join('<span class="af-sep">·</span>');
+    }
+    if (statusHtml !== lastStatusHtml) {
+      els.statusLine.innerHTML = statusHtml;
+      lastStatusHtml = statusHtml;
+    }
+    els.bar.classList.toggle('is-empty', !total);
+    ['work', 'idle', 'done'].forEach((k, i) => {
+      const seg = els.barSegs[i];
+      if (!seg) return;
+      const grow = String(n[k]);
+      if (seg.style.flexGrow !== grow) seg.style.flexGrow = grow;
+      seg.classList.toggle('is-zero', n[k] === 0);
+    });
+
+    // Registry: keyed rows, reordered only when the order actually changes.
+    const desired = [];
+    if (!total) {
+      desired.push(els.empty);
+    } else {
+      for (const k of ['work', 'idle', 'done']) {
+        if (!n[k]) continue;
+        const head = els.heads[k];
+        setText(head.querySelector('.af-group-n'), String(n[k]));
+        if (k === 'done') {
+          head.classList.toggle('is-open', doneOpen);
+          head.setAttribute('aria-expanded', doneOpen ? 'true' : 'false');
+        }
+        desired.push(head);
+        if (k === 'done' && !doneOpen) continue;
+        for (const s of groups[k]) {
+          const el = rowFor(s);
+          updateRow(el, s, t, now, nowPerf);
+          desired.push(el);
+        }
+      }
+    }
+    const cur = els.registry.children;
+    let same = cur.length === desired.length;
+    for (let i = 0; same && i < desired.length; i++) same = cur[i] === desired[i];
+    if (!same) els.registry.replaceChildren(...desired);
+
+    for (const id of rowEls.keys()) {
+      if (!state.sessions.has(id)) rowEls.delete(id);
     }
 
-    const set = (id, v) => {
-      const el = document.getElementById(id);
-      if (el && el.textContent !== String(v)) el.textContent = String(v);
-    };
-    set('af-total', state.total || state.sessions.size);
-    set('af-agents', state.agentCount);
-    set('af-idle', state.idleCount);
-    set('af-done', state.doneCount);
-
+    // Recent events — verb first, session in its identity hue.
     const rows = state.history.slice(0, EVENT_LIMIT).map(ev => {
-      const p = PHASE[ev.phase] || PHASE.active;
-      return `<div class="af-ev is-${ev.phase}">` +
-        `<span class="af-ev-mark" style="color:${p.color}">${p.mark}</span>` +
-        `<span class="af-ev-label">${escapeHtml(ev.label)}</span>` +
-        `<span class="af-ev-detail">${escapeHtml(ev.detail || '')}</span>` +
-        `<time>${shortTime(ev.ts)}</time></div>`;
+      const s = state.sessions.get(ev.sid);
+      const who = s ? s.name : (ev.sid || '');
+      const color = colorFor(ev.sid);
+      let mark, what, cls = '';
+      if (ev.kind === 'start') { mark = '+'; what = t.started; }
+      else if (ev.kind === 'done') { mark = '■'; what = t.ended; }
+      else { mark = ev.ok ? '✓' : '✕'; what = ev.tool; if (!ev.ok) cls = ' is-fault'; }
+      return `<div class="af-ev${cls}" title="${shortTime(ev.ts)}">` +
+        `<span class="af-ev-mark">${mark}</span>` +
+        `<span class="af-ev-what">${escapeHtml(what)}</span>` +
+        `<span class="af-ev-who" style="color:${color}">${escapeHtml(who)}</span></div>`;
     });
-    const logHtml = rows.join('') || '<div class="af-empty">Hadisələr burada görünəcək</div>';
+    const logHtml = rows.join('') || `<div class="af-ev-empty">${escapeHtml(t.logEmpty)}</div>`;
     if (logHtml !== lastLogHtml) {
-      logEl.innerHTML = logHtml;
+      els.log.innerHTML = logHtml;
       lastLogHtml = logHtml;
     }
   }
+
+  // --- TRANSPORT -----------------------------------------------------
 
   function connectSse() {
     if (typeof EventSource === 'undefined') return;
@@ -417,16 +681,8 @@
     state.transport = transportKind();
     buildPanel();
     const sidebar = document.getElementById('left-sidebar');
-    if (sidebar) sidebar.querySelectorAll('[data-ide-action]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const action = btn.dataset.ideAction;
-        if (action === 'toggle') { toggle(); return; }
-        if (!visible) toggle();
-        requestAnimationFrame(() => {
-          const target = document.getElementById(action === 'sessions' ? 'af-section-sessions' : 'af-section-log');
-          if (target) target.scrollIntoView({ block: 'start', behavior: 'smooth' });
-        });
-      });
+    if (sidebar) sidebar.querySelectorAll('[data-ide-action="toggle"]').forEach((btn) => {
+      btn.addEventListener('click', toggle);
     });
     connect();
     setInterval(() => { refreshGlobalPhase(); dirty = true; }, 250);
@@ -452,6 +708,10 @@
     state,
     TOOL_COLORS,
     PHASE,
+    colorFor,
+    shortName,
+    get hoverId() { return state.hoverId; },
+    setHover,
     transport: state.transport,
     get url() {
       if (state.transport === 'electrobun') return 'electrobun://agent_snapshot';

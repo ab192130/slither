@@ -1166,6 +1166,10 @@ class CyberSnakeGame {
       if (e.ok === false) {
         // Failure = a cold warning pulse only. The player is never punished
         // for an agent's error — this stays entertainment, not extra work.
+        // Batched: at most one pulse per 2 s, however noisy the agent is.
+        const nowMs = performance.now();
+        if (nowMs - (this.lastAgentFaultAt || 0) < 2000) return;
+        this.lastAgentFaultAt = nowMs;
         const pos = this.getRandomEmptyCell();
         if (pos && this.particles) {
           this.particles.spawnShockwave(
@@ -1192,7 +1196,36 @@ class CyberSnakeGame {
     // A tool call gives that agent's ribbon a short speed surge.
     link.on('tool.use', (e) => {
       const rival = this.agentRivals.find(r => r.id === e.session);
-      if (rival) rival.charge = 1;
+      if (rival) { rival.goneSince = 0; rival.charge = 1; }
+    });
+
+    // Deep-work guard: while the window is unfocused, beats are queued and
+    // replayed as ONE summary when the user comes back. No background sound.
+    this.pendingBeats = [];
+    window.addEventListener('focus', () => this.flushAgentBeats());
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) this.flushAgentBeats();
+    });
+
+    // Reverse link: pointing at a ribbon in the arena lights up its sidebar row.
+    const canvas = this.canvas;
+    canvas.addEventListener('mousemove', (ev) => {
+      if (this.state === 'PLAYING' || !link.setHover) return;
+      const rect = canvas.getBoundingClientRect();
+      const cx = ((ev.clientX - rect.left) / rect.width) * canvas.width / this.cellSize;
+      const cy = ((ev.clientY - rect.top) / rect.height) * canvas.height / this.cellSize;
+      let hit = null;
+      let best = 1.3;
+      for (const r of this.agentRivals) {
+        for (const seg of r.snake) {
+          const d = Math.hypot(seg.x + 0.5 - cx, seg.y + 0.5 - cy);
+          if (d < best) { best = d; hit = r.id; }
+        }
+      }
+      link.setHover(hit, 'arena');
+    });
+    canvas.addEventListener('mouseleave', () => {
+      if (link.setHover) link.setHover(null, 'arena');
     });
 
     // Agent throughput trickles into turbo. Busy agent = faster snake.
@@ -1230,15 +1263,23 @@ class CyberSnakeGame {
 
   playAgentBeat(kind, e) {
     if (!this.particles || !this.cellSize) return;
+    // The user is in another app: don't flash or sound behind their back.
+    if (document.hidden || !document.hasFocus()) {
+      if (this.pendingBeats) this.pendingBeats.push(kind);
+      return;
+    }
     const rival = (this.agentRivals || []).find(r => r.id === e.session);
     const head = rival && rival.snake[0];
     const px = head ? (head.x + 0.5) * this.cellSize : this.canvas.width * 0.5;
     const py = head ? (head.y + 0.5) * this.cellSize : this.canvas.height * 0.42;
-    const canCelebrate = this.impactEnabled && !this.reducedMotion;
+    // During play a beat is a shockwave only: no text, no slow-mo — the
+    // sidebar row flash carries the meaning without taking control away.
+    const playing = this.state === 'PLAYING';
+    const canCelebrate = this.impactEnabled && !this.reducedMotion && !playing;
 
     if (kind === 'start') {
       this.particles.spawnShockwave(px, py, '#67e8f9', 44, 0.5);
-      this.particles.spawnFloatingText(px, py - this.cellSize * 1.7, 'AGENT ONLINE', '#67e8f9', 12);
+      if (!playing) this.particles.spawnFloatingText(px, py - this.cellSize * 1.7, 'AGENT ONLINE', '#67e8f9', 12);
       if (canCelebrate && window.soundEngine) {
         window.soundEngine.playPowerup('flux');
         window.soundEngine.playImpact(0.35, 'bright');
@@ -1247,20 +1288,45 @@ class CyberSnakeGame {
     }
 
     this.particles.spawnShockwave(px, py, '#fbbf24', 48, 0.58);
-    this.particles.spawnFloatingText(px, py - this.cellSize * 1.7, 'SESSION COMPLETE', '#fbbf24', 12);
+    if (!playing) this.particles.spawnFloatingText(px, py - this.cellSize * 1.7, 'SESSION COMPLETE', '#fbbf24', 12);
     if (canCelebrate) {
       this.slowMo = Math.max(this.slowMo, 0.12);
       if (window.soundEngine) window.soundEngine.playAchievement();
     }
   }
 
-  // --- RIVAL AGENT RIBBONS (one per live Claude session) ---
+  // One summary beat for everything that happened while the user was away.
+  flushAgentBeats() {
+    const queued = this.pendingBeats || [];
+    if (!queued.length || !this.particles || !this.cellSize) return;
+    this.pendingBeats = [];
+    const ends = queued.filter(k => k === 'end').length;
+    const starts = queued.length - ends;
+    const px = this.canvas.width * 0.5;
+    const py = this.canvas.height * 0.42;
+    const color = ends ? '#fbbf24' : '#67e8f9';
+    this.particles.spawnShockwave(px, py, color, 52, 0.6);
+    if (this.state === 'PLAYING') return;
+    const parts = [];
+    if (ends) parts.push(ends === 1 ? 'SESSION COMPLETE' : `${ends} SESSIONS COMPLETE`);
+    if (starts) parts.push(starts === 1 ? 'AGENT ONLINE' : `${starts} AGENTS ONLINE`);
+    this.particles.spawnFloatingText(px, py - this.cellSize * 1.7, parts.join(' · '), color, 12);
+    if (this.impactEnabled && !this.reducedMotion && window.soundEngine) {
+      if (ends) window.soundEngine.playAchievement();
+      else window.soundEngine.playPowerup('flux');
+    }
+  }
+
+  // --- RIVAL AGENT RIBBONS (one per open Claude session) ---
 
   syncAgentRivals(list) {
     const seen = new Set();
-    // Only actively working agents get a rival ribbon. Idle/done sessions
-    // stay in the telemetry panel but must not crowd the arena.
-    const live = (list || []).filter(a => a && a.id && a.status === 'active');
+    // Only working sessions get a ribbon. Waiting/done sessions stay in the
+    // sidebar. "Working" includes long silent tool calls (Grep, Bash,
+    // WebSearch, subagents): the backend keeps those sessions active.
+    const live = (list || []).filter(a => a && a.id &&
+      (a.status === 'active' || a.status === 'start' || a.status === 'fault'));
+    const done = new Set((list || []).filter(a => a && a.status === 'done').map(a => a.id));
     live.forEach((a, idx) => {
       seen.add(a.id);
       let rival = this.agentRivals.find(r => r.id === a.id);
@@ -1268,13 +1334,23 @@ class CyberSnakeGame {
         rival = this.createAgentRival(a, idx);
         this.agentRivals.push(rival);
       }
+      rival.goneSince = 0;
       rival.sub = !!a.sub;
+      if (a.name) rival.name = a.name;
     });
 
+    // Grace period: a ribbon that drops out of "working" keeps moving for a
+    // few seconds before dissolving, so short gaps never make it blink out
+    // and respawn. A finished session dissolves immediately.
+    const GRACE_MS = 4000;
+    const now = performance.now();
     for (let i = this.agentRivals.length - 1; i >= 0; i--) {
       const r = this.agentRivals[i];
       if (seen.has(r.id)) continue;
-      // Session ended — dissolve the ribbon where it stood.
+      if (!done.has(r.id)) {
+        if (!r.goneSince) r.goneSince = now;
+        if (now - r.goneSince < GRACE_MS) continue;
+      }
       const head = r.snake[0];
       if (head && this.particles) {
         this.particles.spawnEvaporate(
@@ -1288,8 +1364,11 @@ class CyberSnakeGame {
   }
 
   createAgentRival(meta, idx) {
+    // Identity hue comes from AgentLink, so the ribbon, its label and its
+    // sidebar row always share one colour.
+    const link = window.AgentLink;
     const palette = this.agentRivalPalette;
-    const color = palette[idx % palette.length];
+    const color = link && link.colorFor ? link.colorFor(meta.id) : palette[idx % palette.length];
     const dirs = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }];
     const dir = dirs[Math.floor(Math.random() * dirs.length)];
     const cx = 3 + Math.floor(Math.random() * Math.max(1, this.gridWidth - 6));
@@ -1302,7 +1381,9 @@ class CyberSnakeGame {
 
     return {
       id: meta.id,
+      name: meta.name || meta.id,
       sub: !!meta.sub,
+      goneSince: 0,
       color,
       dir,
       snake,
@@ -1389,7 +1470,13 @@ class CyberSnakeGame {
       const color = f.color || r.color;
       this.particles.spawnFoodBurst(px, py, color, 12, 0.8);
       // A small readout makes the contest legible without stealing attention.
-      this.particles.spawnFloatingText(px, py - this.cellSize * 0.7, `${r.id.slice(0, 3).toUpperCase()} +1`, color, 10);
+      // Readouts are budgeted globally (one per 2 s) so several busy rivals
+      // never turn the arena into a ticker.
+      const nowMs = performance.now();
+      if (nowMs - (this.lastRivalTextAt || 0) > 2000) {
+        this.lastRivalTextAt = nowMs;
+        this.particles.spawnFloatingText(px, py - this.cellSize * 0.7, `${this.rivalLabel(r)} +1`, r.color, 10);
+      }
       r.eatCooldown = 1.1;
       if (r.snake.length > 7) r.snake.pop();
     } else {
@@ -1401,7 +1488,9 @@ class CyberSnakeGame {
     if (!this.agentRivals.length) return;
     const cell = this.cellSize;
     const playing = this.state === 'PLAYING';
-    const baseAlpha = playing ? 0.62 : 0.92;
+    // Hovering a sidebar row spotlights that ribbon and recedes the rest.
+    const hoverId = window.AgentLink ? window.AgentLink.hoverId : null;
+    const spotlight = hoverId && this.agentRivals.some(r => r.id === hoverId) ? hoverId : null;
 
     ctx.save();
     ctx.textAlign = 'center';
@@ -1410,6 +1499,9 @@ class CyberSnakeGame {
     for (const r of this.agentRivals) {
       const len = r.snake.length;
       if (!len) continue;
+      const lit = spotlight === r.id;
+      const restAlpha = playing ? 0.62 : 0.92;
+      const baseAlpha = spotlight ? (lit ? 1 : Math.min(0.22, restAlpha)) : restAlpha;
       const interval = r.interval * (r.charge > 0 ? 0.62 : 1);
       const progress = Math.max(0, Math.min(1, r.accumulated / interval));
 
@@ -1483,16 +1575,33 @@ class CyberSnakeGame {
       ctx.fill();
       ctx.restore();
 
-      // Short ID tag above the head.
-      ctx.globalAlpha = playing ? 0.5 : 0.85;
+      if (lit) {
+        ctx.save();
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = Math.max(1.5, cell * 0.06);
+        ctx.beginPath();
+        ctx.arc(hp.x, hp.y, hr * 1.9, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Session name above the head — the same name the sidebar row shows.
+      ctx.globalAlpha = spotlight ? (lit ? 1 : 0.2) : (playing ? 0.5 : 0.85);
       ctx.fillStyle = r.color;
       ctx.fillText(
-        (r.sub ? '·' : '') + r.id.slice(0, 4).toUpperCase(),
+        (r.sub ? '· ' : '') + this.rivalLabel(r),
         hp.x,
-        hp.y - cell * 0.72
+        hp.y - cell * (lit ? 1.05 : 0.72)
       );
     }
     ctx.restore();
+  }
+
+  rivalLabel(r) {
+    const link = window.AgentLink;
+    const name = r.name || r.id;
+    return link && link.shortName ? link.shortName(name) : String(name).slice(0, 8);
   }
 
   // --- ATTRACT MODE: LIVING AUTONOMOUS AI SLITHER ---
@@ -3208,11 +3317,24 @@ class CyberSnakeGame {
   }
 
   bindEvents() {
-    window.addEventListener('resize', () => {
-      this.resizeCanvas();
-      this.initPostFx();
-      this.draw();
-    });
+    // The arena follows its own box, not just the window: collapsing the
+    // sidebar (G) or any layout change refits the grid. Coalesced per frame.
+    let resizeQueued = false;
+    const refit = () => {
+      if (resizeQueued) return;
+      resizeQueued = true;
+      requestAnimationFrame(() => {
+        resizeQueued = false;
+        this.resizeCanvas();
+        this.initPostFx();
+        this.draw();
+      });
+    };
+    window.addEventListener('resize', refit);
+    const arenaBox = document.getElementById('canvas-wrapper');
+    if (arenaBox && typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(refit).observe(arenaBox);
+    }
 
     window.addEventListener('keydown', (e) => {
       window.soundEngine.ensureContext();
