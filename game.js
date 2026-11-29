@@ -1158,6 +1158,11 @@ class CyberSnakeGame {
       this.spawnAgentSignal(e.tool);
     });
 
+    // Lifecycle beats: a crisp transition on birth and completion, never
+    // ambient blinking. Respects the impact toggle and reduced-motion.
+    link.on('session.start', (e) => this.playAgentBeat('start', e));
+    link.on('session.end', (e) => this.playAgentBeat('end', e));
+
     // Each live Claude session becomes a rival ribbon in the arena.
     link.on('agents.snapshot', (e) => {
       this.syncAgentRivals(e.agents || []);
@@ -1202,12 +1207,40 @@ class CyberSnakeGame {
     this.particles.spawnShockwave((pos.x + 0.5) * cellPx, (pos.y + 0.5) * cellPx, color, 30, 0.38);
   }
 
+  playAgentBeat(kind, e) {
+    if (!this.particles || !this.cellSize) return;
+    const rival = (this.agentRivals || []).find(r => r.id === e.session);
+    const head = rival && rival.snake[0];
+    const px = head ? (head.x + 0.5) * this.cellSize : this.canvas.width * 0.5;
+    const py = head ? (head.y + 0.5) * this.cellSize : this.canvas.height * 0.42;
+    const canCelebrate = this.impactEnabled && !this.reducedMotion;
+
+    if (kind === 'start') {
+      this.particles.spawnShockwave(px, py, '#67e8f9', 44, 0.5);
+      this.particles.spawnFloatingText(px, py - this.cellSize * 1.7, 'AGENT ONLINE', '#67e8f9', 12);
+      if (canCelebrate && window.soundEngine) {
+        window.soundEngine.playPowerup('flux');
+        window.soundEngine.playImpact(0.35, 'bright');
+      }
+      return;
+    }
+
+    this.particles.spawnShockwave(px, py, '#fbbf24', 48, 0.58);
+    this.particles.spawnFloatingText(px, py - this.cellSize * 1.7, 'SESSION COMPLETE', '#fbbf24', 12);
+    if (canCelebrate) {
+      this.slowMo = Math.max(this.slowMo, 0.12);
+      if (window.soundEngine) window.soundEngine.playAchievement();
+    }
+  }
+
   // --- RIVAL AGENT RIBBONS (one per live Claude session) ---
 
   syncAgentRivals(list) {
     const seen = new Set();
-    list.forEach((a, idx) => {
-      if (!a || !a.id) return;
+    // Only actively working agents get a rival ribbon. Idle/done sessions
+    // stay in the telemetry panel but must not crowd the arena.
+    const live = (list || []).filter(a => a && a.id && a.status === 'active');
+    live.forEach((a, idx) => {
       seen.add(a.id);
       let rival = this.agentRivals.find(r => r.id === a.id);
       if (!rival) {
@@ -1256,6 +1289,8 @@ class CyberSnakeGame {
       accumulated: Math.random() * 0.1,
       interval: 0.15 + Math.random() * 0.06,
       charge: 0,
+      eatCooldown: 0,
+      headAngle: Math.atan2(dir.y, dir.x),
       age: 0
     };
   }
@@ -1264,6 +1299,10 @@ class CyberSnakeGame {
     for (const r of this.agentRivals) {
       r.age += dt;
       r.charge = Math.max(0, r.charge - dt * 1.6);
+      r.eatCooldown = Math.max(0, (r.eatCooldown || 0) - dt);
+      const targetAngle = Math.atan2(r.dir.y, r.dir.x);
+      const delta = Math.atan2(Math.sin(targetAngle - r.headAngle), Math.cos(targetAngle - r.headAngle));
+      r.headAngle += delta * Math.min(1, dt * 18);
       const interval = r.interval * (r.charge > 0 ? 0.62 : 1);
       r.accumulated += dt;
       if (r.accumulated < interval) continue;
@@ -1276,11 +1315,17 @@ class CyberSnakeGame {
     if (!r.snake.length) return;
     const head = r.snake[0];
 
-    // Prefer the nearest live signal mote; otherwise drift to arena centre.
+    // Rivals contest ordinary motes too — but never power-ups, and never
+    // ones already under the player's nose. This stays competitive, not cruel.
+    const playerHead = this.snake && this.snake[0];
     let target = null;
     let bestDist = Infinity;
     for (const f of this.foods || []) {
-      if (f.type !== 'signal') continue;
+      if (f.type !== 'signal' && f.type !== 'core') continue;
+      if (playerHead && f.type === 'core') {
+        const pd = Math.abs(f.x - playerHead.x) + Math.abs(f.y - playerHead.y);
+        if (pd <= 4) continue;
+      }
       const d = Math.abs(f.x - head.x) + Math.abs(f.y - head.y);
       if (d < bestDist) { bestDist = d; target = f; }
     }
@@ -1312,16 +1357,19 @@ class CyberSnakeGame {
     const newHead = { x: head.x + r.dir.x, y: head.y + r.dir.y };
     r.snake.unshift(newHead);
 
-    const eatIdx = (this.foods || []).findIndex(
-      f => f.type === 'signal' && f.x === newHead.x && f.y === newHead.y
-    );
+    const canEat = (r.eatCooldown || 0) <= 0;
+    const eatIdx = canEat ? (this.foods || []).findIndex(
+      f => (f.type === 'signal' || f.type === 'core') && f.x === newHead.x && f.y === newHead.y
+    ) : -1;
     if (eatIdx !== -1) {
       const f = this.foods.splice(eatIdx, 1)[0];
-      this.particles.spawnFoodBurst(
-        (f.x + 0.5) * this.cellSize,
-        (f.y + 0.5) * this.cellSize,
-        f.color || '#67e8f9', 10, 0.7
-      );
+      const px = (f.x + 0.5) * this.cellSize;
+      const py = (f.y + 0.5) * this.cellSize;
+      const color = f.color || r.color;
+      this.particles.spawnFoodBurst(px, py, color, 12, 0.8);
+      // A small readout makes the contest legible without stealing attention.
+      this.particles.spawnFloatingText(px, py - this.cellSize * 0.7, `${r.id.slice(0, 3).toUpperCase()} +1`, color, 10);
+      r.eatCooldown = 1.1;
       if (r.snake.length > 7) r.snake.pop();
     } else {
       r.snake.pop();
@@ -1332,41 +1380,95 @@ class CyberSnakeGame {
     if (!this.agentRivals.length) return;
     const cell = this.cellSize;
     const playing = this.state === 'PLAYING';
+    const baseAlpha = playing ? 0.62 : 0.92;
 
     ctx.save();
     ctx.textAlign = 'center';
-    ctx.font = `600 ${Math.max(8, cell * 0.34)}px Inter, sans-serif`;
+    ctx.font = `600 ${Math.max(8, cell * 0.32)}px Inter, sans-serif`;
 
     for (const r of this.agentRivals) {
+      const len = r.snake.length;
+      if (!len) continue;
+      const interval = r.interval * (r.charge > 0 ? 0.62 : 1);
+      const progress = Math.max(0, Math.min(1, r.accumulated / interval));
+
+      // Same sub-pixel interpolation as the player ribbon.
+      const pts = [];
+      for (let i = 0; i < len; i++) {
+        const from = (r.prevSnake && r.prevSnake[i]) ? r.prevSnake[i] : r.snake[i];
+        const to = r.snake[i];
+        pts.push({
+          x: (from.x + (to.x - from.x) * progress + 0.5) * cell,
+          y: (from.y + (to.y - from.y) * progress + 0.5) * cell,
+          radius: cell * 0.42 * (1 - (i / len) * 0.4)
+        });
+      }
+
+      // Fluid body — identical silhouette to the player, tinted per agent.
+      ctx.globalAlpha = baseAlpha;
       ctx.shadowColor = r.color;
-      ctx.shadowBlur = 12;
-      for (let i = r.snake.length - 1; i >= 0; i--) {
-        const s = r.snake[i];
-        const t = 1 - i / r.snake.length;
-        ctx.globalAlpha = (playing ? 0.18 : 0.3) + t * (playing ? 0.36 : 0.55);
-        ctx.fillStyle = r.color;
+      ctx.shadowBlur = playing ? 5 : 9;
+      for (let i = len - 1; i >= 1; i--) {
+        const p1 = pts[i];
+        const p0 = pts[i - 1];
         ctx.beginPath();
-        ctx.arc((s.x + 0.5) * cell, (s.y + 0.5) * cell, cell * (0.15 + t * 0.14), 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p0.x, p0.y);
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = p1.radius * 2;
+        ctx.lineCap = 'round';
+        ctx.stroke();
       }
       ctx.shadowBlur = 0;
 
-      const h = r.snake[0];
-      const hx = (h.x + 0.5) * cell;
-      const hy = (h.y + 0.5) * cell;
-      ctx.globalAlpha = playing ? 0.7 : 1;
-      ctx.fillStyle = '#ffffff';
+      // The subtle tell: a dashed centreline instead of the player's clean pearl.
+      ctx.save();
+      ctx.globalAlpha = baseAlpha * 0.5;
+      ctx.strokeStyle = 'rgba(6, 6, 9, 0.65)';
+      ctx.lineWidth = Math.max(1, cell * 0.05);
+      ctx.setLineDash([cell * 0.18, cell * 0.22]);
       ctx.beginPath();
-      ctx.arc(hx, hy, cell * 0.11, 0, Math.PI * 2);
+      for (let i = len - 1; i >= 0; i--) {
+        if (i === len - 1) ctx.moveTo(pts[i].x, pts[i].y);
+        else ctx.lineTo(pts[i].x, pts[i].y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Same head anatomy with dual optical sensors, rival colour.
+      const hp = pts[0];
+      const hr = cell * 0.44;
+      ctx.save();
+      ctx.translate(hp.x, hp.y);
+      ctx.rotate(r.headAngle || 0);
+      ctx.globalAlpha = baseAlpha;
+      ctx.fillStyle = r.color;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, hr, hr * 0.88, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Readable ID tag: which agent is this ribbon?
-      ctx.globalAlpha = playing ? 0.42 : 0.8;
+      const ex = hr * 0.38;
+      const ey = hr * 0.42;
+      const er = cell * 0.1;
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath();
+      ctx.arc(ex, -ey, er, 0, Math.PI * 2);
+      ctx.arc(ex, ey, er, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.beginPath();
+      ctx.arc(ex + 0.7, -ey, er * 0.4, 0, Math.PI * 2);
+      ctx.arc(ex + 0.7, ey, er * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Short ID tag above the head.
+      ctx.globalAlpha = playing ? 0.5 : 0.85;
       ctx.fillStyle = r.color;
       ctx.fillText(
         (r.sub ? '·' : '') + r.id.slice(0, 4).toUpperCase(),
-        hx,
-        hy - cell * 0.62
+        hp.x,
+        hp.y - cell * 0.72
       );
     }
     ctx.restore();

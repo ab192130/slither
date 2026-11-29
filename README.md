@@ -122,6 +122,59 @@ Rəqib ilanlar toqquşdurmur (oyunçu cəzalandırılmır); `PLAYING` zamanı ya
 
 Rənglər: `Read` mavi, `Edit/Write` yaşıl, `Bash` narıncı, `Grep/Glob` bənövşəyi, `Web*` sian, `MCP` açıq sian.
 
+### Panel UX — sessiya həyat dövrü (Sega arcade + Higgsfield prizması)
+
+NEURAL LINK artıq xam log deyil, **vəziyyət maşınıdır**. Transport statusu (`LIVE/DESKTOP`) kiçik bir qeydə endirilib; əsas diqqət agentlərin fazasındadır:
+
+```
+○ AGENT GÖZLƏNİR        → boş vəziyyət, heç nə baş vermir
+● AGENT İŞLƏYİR         → ən az bir sessiya aktiv (yaşıl nəbz)
+✓ SESSİYA BİTDİ         → son 8 saniyədə bitmə var (kəhrəba)
+```
+
+### Sessiya reyestri (real adlar)
+
+Panel artıq yalnız "canlı hadisə" axını deyil, **davamlı sessiya reyestridir**. İki read-only mənbə birləşdirilir:
+
+- `~/.claude/projects/**/*.jsonl` — tool/token fəaliyyəti (hər sətir sessiyanı "aktiv" edir, təkcə tool çağırışı deyil);
+- `~/.claude/sessions/*.json` — Claude Code-un öz yazdığı **real sessiya adı** (`src-b0`, `shadcn-audit-5a`, `boriaui-e6` …), `status`, `cwd` və `updatedAt`.
+
+Nəticə: bağlanma anından etibarən **bütün açıq sessiyalar** görünür, hətta heç bir tool işlətməsə belə:
+
+```
+ÜMUMİ 11   AKTİV 0   GÖZL. 11   BİTİB 0
+○ SESSİYA AÇIQ · GÖZLƏYİR
+  ○ src-b0          GÖZLƏYİR   stockfill/src
+  ○ boriaui-e6      GÖZLƏYİR   private/boriaui
+  ✓ shadcn-audit-5a BİTDİ      boriaui/shadcn-audit
+  +7 sessiya daha
+```
+
+Fazalar: **AKTİV** (transkript yazılır), **GÖZLƏYİR** (sessiya açıq, 9 s fəaliyyət yoxdur), **BİTDİ** (`type:"result"` və ya reyestr statusu `done/exit/closed`). Bitmiş sessiyalar da reyestrdə qalır və panelə yazılır — oyunçu "ümumi N, biri işləyir, biri gözləyir, biri bitib" mənzərəsini görür. Yalnız **aktiv** sessiyalar arenada rəqib ilan kimi çizilir; gözləyən və bitmiş olanlar panelin özündə qalır.
+
+Hər sessiya kartında real ad, faza, yaş, proyekt yolu və **fəallıq zolağı** var. Hadisə lentində vaxt möhürü əvəzinə məna var: `+ BAŞLADI`, `› Edit ✓ src-b0`, `! Bash ✕`, `✓ BİTDİ`.
+
+Screenshot: `rival-shot.png`.
+
+**Kinetic UX:** keçidlər oyunun mövcud game-feel sisteminə bağlıdır, lakin yalnız *hadisə* zamanı işləyir (ambient Yanıb-sönmə yoxdur):
+- sessiya başlayanda → mavi doğuş dalğası, `AGENT ONLINE` yazısı, yumşaq riser;
+- sessiya bitəndə → kəhrəba partlayış, `SESSION COMPLETE`, qısa 120 ms slow-mo + chime;
+- tool xətası → qırmızı impuls, oyunçu cəzalandırılmır.
+
+Hamısı `TƏSİR EFFEKTLƏRİ` açarına və `prefers-reduced-motion`-a tabedir. Backend `session.start` / `session.end` hadisələrini həm `bridge.js`, həm də Rust tərəfdə emissiya edir (bitmə `type:"result"` xəttindən və ya 9 s idle-dan sonra).
+
+### Rəqib ilanlar və resurs rəqabəti
+
+Rəqib ilanlar oyunçunun **eyni siluetini** daşıyır: sub-piksel interpolyasiya, axıcı gövdə, ellips baş və qoşa optik sensor. İncə fərqlər onları "başqa agent" kimi oxunur qılar: agentə görə rəng, gövdədə kəsikli mərkəz xətti, yarımşəffaf çizim və başın üstündə qısa ID (`SRC·`, `SHAD…`).
+
+Onlar artıq **pickup uğrunda rəqabət edirlər**:
+- `signal` və `core` zərrələrini yığa bilərlər; yeyəndə kiçik partlayış + `SRC +1` yazısı görünür;
+- **gücləndiricilər** (`solar / flux / magnet / ghost`) onlara qadağandır — oyunçunun əlində qalır;
+- oyunçunun burnunun altındakı (≤4 xana) `core` zərrələrinə toxunmurlar;
+- hər rəqibin 1.1 s yemək cooldown-u var — arena "süpürülmür".
+
+Panel flash-ı aradan qaldırılıb: siyahı və hadisə lentinin HTML-i yalnız **dəyişəndə** DOM-a yazılır; giriş animasiyası çıxarılıb, yalnız faza nəbzi qalır.
+
 ### Məxfilik
 `bridge.js` yalnız **metadata** oxuyur və ötürür: tool adı, uğur bayrağı, token sayğacları, sessiyanın qısa ID-si. Prompt mətnləri, kod, fayl yolları, tool input/output **heç vaxt** şəbəkəyə çıxmır. Server yalnız `127.0.0.1`-ə bağlanır və `~/.claude/projects/**/*.jsonl` fayllarını read-only oxuyur. Heç bir qlobal Claude hook / settings dəyişikliyi tələb olunmur.
 
@@ -163,7 +216,7 @@ Backend testləri:
 cd src-tauri
 cargo test --release     # metadata-only + cold-start testləri
 ```
-Release exe ~9.2 MB, native WebView2 render. Screenshot: `tauri-shot.png`. Panel statusu `DESKTOP`.
+Release exe ~9.2 MB, native WebView2 render. Screenshot: `tauri-shot.png`; lifecycle fazaları: `ux-work.png` (İŞLƏYİR) və `ux-done2.png` (BİTDİ). Panel statusu `DESKTOP`.
 
 ### Necə işləyir
 - `src-tauri/src/main.rs` — `bridge.js`-in Rust portu: `~/.claude/projects/**/*.jsonl` read-only, 400 ms poll, 9 s sessiya idle, 5 s token window.
