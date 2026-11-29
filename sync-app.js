@@ -9,7 +9,7 @@ const path = require('path');
 
 const root = __dirname;
 const dest = path.join(root, 'src-tauri', 'app');
-const files = ['index.html', 'style.css', 'audio.js', 'particles.js', 'boost.js', 'agent-link.js', 'game.js'];
+const files = ['index.html', 'style.css', 'pickup-samples.js', 'audio.js', 'particles.js', 'boost.js', 'agent-link.js', 'game.js'];
 
 fs.mkdirSync(dest, { recursive: true });
 for (const f of files) {

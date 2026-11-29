@@ -10,6 +10,17 @@
 const SOUND_PROFILES = ['off', 'quiet', 'full'];
 const QUIET_TRIM = 0.6; // bus gain in the quiet profile, about -4.5 dB
 const EMBER_MIX = 0.112; // ember crackle inside the boost loop, tuned by ear
+const COMBO_SWELL = 0.7; // drone lift at full combo, about +4.6 dB
+
+// Each pickup type has its own recorded family (pickup-samples.js).
+const PICKUP_VOICES = {
+  core: { rate: 1, level: 0.8 }, // heard most often, so it sits back
+  signal: { rate: 1, level: 1 },
+  solar: { rate: 1, level: 1 },
+  flux: { rate: 1, level: 1 },
+  magnet: { rate: 1, level: 1 },
+  ghost: { rate: 1, level: 1 }
+};
 
 class SoundEngine {
   constructor() {
@@ -29,20 +40,19 @@ class SoundEngine {
     this.isAmbientPlaying = false;
     this.ambientTimer = null;
     this.droneNodes = [];
-    this.comboNodes = null;
+    this.droneBus = null;
     this.comboIntensity = 0;
     this.boostLoop = null;
     this.noise = null;
     this.rumble = null;
+    this.pickupTakes = null; // decoded sample takes
+    this.pickupLoad = null;
+    this.pickupCount = 0;
     this.crackle = null;
     this.ambientDuck = 1; // sustained dip while the boost engine is running
 
-    // Pure harmonious pentatonic frequencies for organic glass/marimba notes
-    this.notes = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00];
-
     // Deterministic round-robin pitch variation — never random (sounds sloppy).
     this.variationCounters = {};
-    this.eatRepeat = 0;
     this.lastRivalEatAt = 0;
 
     this.loadPrefs();
@@ -101,6 +111,7 @@ class SoundEngine {
   variation(key) {
     const seq = {
       click: [1, 1.03, 0.97, 1.06, 0.94],
+      pickup: [1, 1.02, 0.98, 1.03, 0.97],
       powerup: [1, 1.04, 0.96],
       turbo: [1, 1.05, 0.95],
       rival: [1, 1.06, 0.95, 1.03]
@@ -108,10 +119,6 @@ class SoundEngine {
     const i = (this.variationCounters[key] || 0) % seq.length;
     this.variationCounters[key] = i + 1;
     return seq[i];
-  }
-
-  resetEatVariation() {
-    this.eatRepeat = 0;
   }
 
   init() {
@@ -134,6 +141,8 @@ class SoundEngine {
       this.ambientGain = this.ctx.createGain();
       this.ambientGain.gain.setValueAtTime(this.ambientVolume, this.ctx.currentTime);
       this.ambientGain.connect(this.masterGain);
+
+      this.loadPickupSamples();
     } catch (e) {
       console.warn('Web Audio not supported', e);
     }
@@ -284,66 +293,48 @@ class SoundEngine {
     osc.stop(now + 0.6);
   }
 
-  // Organic glass / marimba chime on food collection (calm, satisfying, ASMR)
-  playEat(combo = 1) {
+  // --- PICKUPS ---
+
+  // Decoding is asynchronous; it starts with the context, on the first gesture.
+  loadPickupSamples() {
+    if (this.pickupLoad) return this.pickupLoad;
+    const decode = async ({ ogg, gain }) => {
+      const bytes = Uint8Array.from(atob(ogg), c => c.charCodeAt(0));
+      return { gain, buffer: await this.ctx.decodeAudioData(bytes.buffer) };
+    };
+    this.pickupLoad = Promise.all(Object.entries(window.PICKUP_SAMPLES).map(
+      async ([type, takes]) => [type, await Promise.all(takes.map(decode))]
+    ))
+      .then(families => { this.pickupTakes = Object.fromEntries(families); })
+      .catch(e => console.warn('Pickup samples failed to decode', e));
+    return this.pickupLoad;
+  }
+
+  // A pickup is something taken in, not a score chime. Takes rotate so no two
+  // in a row are the same, and each combo step raises the hit by a semitone.
+  playPickup(type = 'core', combo = 1) {
     if (!this.sfxEnabled) return;
     this.ensureContext();
-    if (!this.ctx) return;
-    if (this.isQuiet) {
-      // One short sine, capped low so a long combo never turns shrill.
-      const note = this.notes[Math.max(0, Math.min(4, combo - 1))];
-      this.tone({ from: note, dur: 0.12, peak: 0.14 });
-      return;
-    }
+    if (!this.ctx || !this.pickupTakes) return;
 
-    const now = this.ctx.currentTime;
-    // Combo climbs a pentatonic ladder; at max it shimmers between the top notes
-    // instead of repeating the same 440 Hz forever.
-    let noteIdx = Math.min(this.notes.length - 1, combo - 1);
-    if (combo >= 5) {
-      noteIdx = 5 + (this.eatRepeat % 2);
-      this.eatRepeat++;
-    } else {
-      this.eatRepeat = 0;
-    }
-    const fundamental = this.notes[noteIdx];
-
-    // Primary bell tone
-    const osc = this.ctx.createOscillator();
+    const key = PICKUP_VOICES[type] ? type : 'core';
+    const voice = PICKUP_VOICES[key];
+    const takes = this.pickupTakes[key];
+    const take = takes[this.pickupCount++ % takes.length];
+    const src = this.ctx.createBufferSource();
+    src.buffer = take.buffer;
+    const climb = Math.pow(2, (Math.max(1, combo) - 1) / 12);
+    src.playbackRate.value = voice.rate * climb * this.variation('pickup');
     const gain = this.ctx.createGain();
-
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(fundamental, now);
-
-    // Warm soft attack, exponential release
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.28, now + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
-
-    // Subtle harmonic overtone (celestial chime feel)
-    const overtone = this.ctx.createOscillator();
-    const overGain = this.ctx.createGain();
-    overtone.type = 'sine';
-    overtone.frequency.setValueAtTime(fundamental * 2.76, now);
-
-    overGain.gain.setValueAtTime(0.001, now);
-    overGain.gain.linearRampToValueAtTime(0.06, now + 0.006);
-    overGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
-
-    osc.connect(gain);
-    overtone.connect(overGain);
+    gain.gain.value = take.gain * voice.level; // the bus already trims the quiet profile
+    src.connect(gain);
     gain.connect(this.sfxGain);
-    overGain.connect(this.sfxGain);
-
-    osc.start(now);
-    overtone.start(now);
-    osc.stop(now + 0.4);
-    overtone.stop(now + 0.25);
+    src.start();
   }
 
   // A rival agent taking a mote: low, muted and globally rate-limited, so
   // busy sessions never turn the arena into a bell tower. Distinct from the
-  // player's rising chime — this says "someone else scored", not "you did".
+  // player's recorded hits — this says "someone else scored", not "you did".
   playRivalEat() {
     if (!this.sfxEnabled) return;
     const nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -361,38 +352,7 @@ class SoundEngine {
     this.tone({ from: 392 * v, to: 330 * v, dur: 0.11, peak: 0.045, delay: 0.05 });
   }
 
-  // Solar Core / Super Entity chime (lush major chord arpeggio)
-  playSuperEat() {
-    if (!this.sfxEnabled) return;
-    this.ensureContext();
-    if (!this.ctx) return;
-    if (this.isQuiet) {
-      [523.25, 783.99].forEach((f, i) => this.tone({ from: f, dur: 0.18, peak: 0.09, delay: i * 0.06 }));
-      return;
-    }
-
-    const chord = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
-    chord.forEach((freq, idx) => {
-      const now = this.ctx.currentTime + idx * 0.038;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now);
-
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.18, now + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
-
-      osc.connect(gain);
-      gain.connect(this.sfxGain);
-
-      osc.start(now);
-      osc.stop(now + 0.5);
-    });
-  }
-
-  // Power-up activation (warm analog riser)
+  // Agent session beat (warm analog riser)
   playPowerup(type = 'default') {
     if (!this.sfxEnabled) return;
     this.ensureContext();
@@ -831,13 +791,13 @@ class SoundEngine {
     osc.stop(now + dur + 0.03);
   }
 
-  // Short tactile impact transient — gives weight to every collision / pickup.
-  // 'low' = death & heavy hits, 'bright' = pickups & boosts.
+  // Short tactile impact transient — gives weight to a hit.
+  // 'low' = death & heavy hits, 'bright' = agent session beats.
   playImpact(strength = 1, tone = 'low') {
     if (!this.sfxEnabled) return;
     this.ensureContext();
     if (!this.ctx) return;
-    if (this.isQuiet) return; // pickups and death keep their single cue
+    if (this.isQuiet) return; // death keeps its single cue
 
     const now = this.ctx.currentTime;
     const s = Math.max(0.2, Math.min(1.4, strength));
@@ -931,63 +891,18 @@ class SoundEngine {
       } catch (e) {}
     });
     this.droneNodes = [];
-    this.stopComboLayer();
+    if (this.droneBus) this.droneBus.disconnect();
+    this.droneBus = null;
   }
 
-  // Combo-driven octave layer: the soundscape accelerates with the streak.
+  // The streak deepens the bed itself: no added tone and no pulse, which read
+  // as an alarm behind the play.
   setComboIntensity(level = 0) {
     this.comboIntensity = Math.max(0, Math.min(1, level));
-    if (!this.ctx || !this.ambientEnabled || !this.isAmbientPlaying) return;
-    if (!this.comboNodes && this.comboIntensity > 0.02) this.initComboLayer();
-    if (this.comboNodes) {
-      this.comboNodes.gain.gain.setTargetAtTime(
-        this.comboIntensity * 0.055, this.ctx.currentTime, 0.25
-      );
-    }
-  }
-
-  initComboLayer() {
-    if (!this.ctx) return;
-    const ctx = this.ctx;
-    const now = ctx.currentTime;
-
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, now);
-    const pulse = ctx.createGain();
-    pulse.gain.setValueAtTime(0.6, now);
-    gain.connect(pulse);
-    pulse.connect(this.ambientGain);
-
-    const oscs = [];
-    [130.81, 196.00].forEach((f, i) => {
-      const o = ctx.createOscillator();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(f * 2 + i * 0.4, now); // one octave above the drone
-      o.connect(gain);
-      o.start(now);
-      oscs.push(o);
-    });
-
-    // LFO modulates a serial pulse gain, so the level automation stays clean.
-    const lfo = ctx.createOscillator();
-    lfo.type = 'sine';
-    lfo.frequency.setValueAtTime(3.2, now);
-    const lfoGain = ctx.createGain();
-    lfoGain.gain.setValueAtTime(0.4, now);
-    lfo.connect(lfoGain);
-    lfoGain.connect(pulse.gain);
-    lfo.start(now);
-
-    this.comboNodes = { gain, pulse, oscs, lfo, lfoGain };
-  }
-
-  stopComboLayer() {
-    if (!this.comboNodes) return;
-    const n = this.comboNodes;
-    n.oscs.forEach(o => { try { o.stop(); o.disconnect(); } catch (e) {} });
-    try { n.lfo.stop(); n.lfo.disconnect(); } catch (e) {}
-    try { n.gain.disconnect(); n.pulse.disconnect(); n.lfoGain.disconnect(); } catch (e) {}
-    this.comboNodes = null;
+    if (!this.ctx || !this.droneBus) return;
+    this.droneBus.gain.setTargetAtTime(
+      1 + this.comboIntensity * COMBO_SWELL, this.ctx.currentTime, 0.4
+    );
   }
 
   initDrone() {
@@ -996,6 +911,9 @@ class SoundEngine {
 
     // Minimalist ambient chord (C2, G2, C3 with soft lowpass filtering)
     const freqs = [65.41, 98.00, 130.81];
+
+    this.droneBus = this.ctx.createGain();
+    this.droneBus.connect(this.ambientGain);
 
     freqs.forEach((freq, idx) => {
       const osc = this.ctx.createOscillator();
@@ -1013,7 +931,7 @@ class SoundEngine {
 
       osc.connect(filter);
       filter.connect(gain);
-      gain.connect(this.ambientGain);
+      gain.connect(this.droneBus);
 
       osc.start(now);
       this.droneNodes.push(osc);

@@ -60,9 +60,9 @@ Hər təmasın çəkisi var — kamera, vaxt, səs və cihaz birlikdə reaksiya 
 - **Post-processing**: ağır zərbədə qısa chromatic aberration və radial ghost (Canvas 2D üzərində iki offscreen keçid).
 - **Yorğunluq qoruyucusu**: eyni tip zərbə qısa müddətdə təkrarlansa intensivliyi 45%-ə düşür — kombo zamanı kamera "titrək maşına" çevrilmir.
 - **Səbəbə görə ölüm səsi**: divar = 808 kick, gövdə = boğuq thud, monolit = metal rezonans, vaxt = soyuq enən ton.
-- **Kombo ilə böyüyən intensivlik**: zəncir uzandıqca hər yeyişin mikro-zərbəsi və ambient-ə oktav üstü ritmik qat artır.
-- **Səs qatmanları**: chime/riser üzərinə qısa sub-transient və ambient ducking əlavə olunur.
-- **Pitch variasiyası**: təkrarlanan səslər random deyil, deterministik olaraq dəyişir — menu click-ləri 5 pilləli "tik-tak" döngüsündə, powerup/turbo 3 variantlı, yemək chime-ı kombo ilə pentatonik pillətlə yüksəlir (maks combo-da iki yuxarı nota arasında parıldayır), near-miss isə yaxınlıqca daha dərin, uzaqca daha yüngül ton verir.
+- **Kombo ilə böyüyən intensivlik**: zəncir uzandıqca hər yeyişin mikro-zərbəsi güclənir və ambient uğultusu sakitcə dərinləşir (əlavə ton və pulsasiya yoxdur).
+- **Pickup səsləri**: sintez yox, hər tipin öz **yazılmış səs ailəsi** var (Kenney, CC0; `pickup-samples.js`): core = tünd taxta, signal = orta şüşə, solar = ağır zəng, freeze = ağır şüşə, magnet = ağır metal, ghost = güc sahəsi. Hər ailənin variantları növbə ilə çalınır.
+- **Pitch variasiyası**: təkrarlanan səslər random deyil, deterministik olaraq dəyişir — menu click-ləri və pickup-lar 5 pilləli döngüdə, agent beat-i və turbo 3 variantlı, pickup zərbəsi hər kombo pilləsində yarım ton qalxır, near-miss isə yaxınlıqca daha dərin, uzaqca daha yüngül ton verir.
 - **Haptika**: mobil titrəmə və gamepad rumble (mövcud olduqda).
 - **Obyekt poolingu**: zərrə, dalğa və yazı obyektləri təkrar istifadə olunur — uzun sessiyada GC mikro-stopları yoxdur.
 - **Accessibility**: `prefers-reduced-motion` effektləri 30%-ə endirir; `TƏNZİMLƏMƏLƏR → TƏSİR EFFEKTLƏRİ` ilə tam söndürmək olar (localStorage-də saxlanır).
@@ -99,7 +99,8 @@ Texniki: trayma **kadr başına yox, saniyə başına** azalır (60/120/144 Hz e
 
 | Hadisə | SAKİT |
 |---|---|
-| Yemək, gücləndirici, achievement | tək qısa ton, yuxarı notalar kəsilib |
+| Yemək və gücləndirici | tipin öz yazılmış səsi, təxminən 4.5 dB alçaq |
+| Achievement | iki qısa ton |
 | Təhlükə və near-miss | səssiz, arenadakı reticle kifayətdir |
 | Agent sessiyasının başlaması / bitməsi | səssiz (çağırılmamış səs yoxdur) |
 | Rəqib agentin zərrə yeməsi | küt, aşağı tək ton (260 ms-lə limitli, yalnız oyunda) |
