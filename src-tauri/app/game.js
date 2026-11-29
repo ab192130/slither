@@ -912,7 +912,6 @@ class CyberSnakeGame {
   }
 
   syncComboIntensity() {
-    if (this.combo <= 1) window.soundEngine.resetEatVariation();
     window.soundEngine.setComboIntensity((this.combo - 1) / 4);
   }
 
@@ -2117,13 +2116,13 @@ class CyberSnakeGame {
     let label = `+${basePts * this.combo}`;
     let pickupKey = null;
 
+    window.soundEngine.playPickup(food.type, this.combo);
+
     switch (food.type) {
       case 'core':
         basePts = 10;
         particleColor = this.theme.primary;
-        window.soundEngine.playEat(this.combo);
         this.applyImpact('core', pxX, pxY, this.dir);
-        window.soundEngine.playImpact(0.3, 'bright');
         break;
 
       case 'signal':
@@ -2131,8 +2130,6 @@ class CyberSnakeGame {
         basePts = 25;
         label = `+${basePts * this.combo} ${food.tool || 'AGENT'}`;
         particleColor = food.color || '#67e8f9';
-        window.soundEngine.playEat(this.combo);
-        window.soundEngine.playImpact(0.4, 'bright');
         this.applyImpact('core', pxX, pxY, this.dir);
         this.boostEnergy = Math.min(this.maxBoostEnergy, this.boostEnergy + 18);
         break;
@@ -2140,10 +2137,8 @@ class CyberSnakeGame {
       case 'solar':
         basePts = 50;
         particleColor = '#f59e0b';
-        window.soundEngine.playSuperEat();
         label = `+${basePts * this.combo}`;
         this.applyImpact('solar', pxX, pxY, this.dir);
-        window.soundEngine.playImpact(0.9, 'bright');
         break;
 
       case 'flux':
@@ -2151,11 +2146,9 @@ class CyberSnakeGame {
         particleColor = '#38bdf8';
         this.activePowerups.freeze = 6.0;
         pickupKey = 'freeze';
-        window.soundEngine.playPowerup('flux');
         label = I18N[this.lang].powerupFreeze;
         this.unlockAchievement('ach_freeze');
         this.applyImpact('powerup', pxX, pxY, this.dir, 'flux');
-        window.soundEngine.playImpact(0.55, 'bright');
         break;
 
       case 'magnet':
@@ -2163,10 +2156,8 @@ class CyberSnakeGame {
         particleColor = '#a855f7';
         this.activePowerups.magnet = 7.0;
         pickupKey = 'magnet';
-        window.soundEngine.playPowerup('magnet');
         label = I18N[this.lang].powerupMagnet;
         this.applyImpact('powerup', pxX, pxY, this.dir, 'magnet');
-        window.soundEngine.playImpact(0.55, 'bright');
         break;
 
       case 'ghost':
@@ -2174,10 +2165,8 @@ class CyberSnakeGame {
         particleColor = 'rgba(255, 255, 255, 0.85)';
         this.activePowerups.ghost = 6.5;
         pickupKey = 'ghost';
-        window.soundEngine.playPowerup('ghost');
         label = I18N[this.lang].powerupGhost;
         this.applyImpact('powerup', pxX, pxY, this.dir, 'ghost');
-        window.soundEngine.playImpact(0.55, 'bright');
         break;
     }
 
