@@ -366,6 +366,11 @@ body {
 .boost-gauge.is-ready #boost-bar-fill { box-shadow: 0 0 10px rgba(255, 255, 255, 0.55); }
 .boost-gauge.is-active { color: var(--accent); }
 .boost-gauge.is-active #boost-bar-fill { background: var(--accent); }
+/* Broken bar mirrors the broken exhaust streaks in the arena. */
+.boost-gauge.is-low #boost-bar-fill {
+  background: repeating-linear-gradient(90deg, var(--accent) 0 4px, transparent 4px 7px);
+  box-shadow: none;
+}
 
 @media (max-width: 640px) {
   #hud {

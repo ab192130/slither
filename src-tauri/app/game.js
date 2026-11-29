@@ -30,7 +30,10 @@ const I18N = {
     mainMenu: "MENYU",
     settings: "Tənzimləmələr",
     achievements: "Nailiyyətlər",
-    sound: "Taktil Səslər",
+    sound: "Səs Effektləri",
+    soundOff: "BAĞLI",
+    soundQuiet: "SAKİT",
+    soundFull: "TAM",
     music: "Generativ Ambient",
     impact: "Təsir Effektləri",
     paused: "FASİLƏ",
@@ -138,7 +141,10 @@ const I18N = {
     mainMenu: "MENU",
     settings: "Preferences",
     achievements: "Achievements",
-    sound: "Tactile Audio",
+    sound: "Sound Effects",
+    soundOff: "OFF",
+    soundQuiet: "QUIET",
+    soundFull: "FULL",
     music: "Generative Ambient",
     impact: "Impact Feedback",
     paused: "PAUSED",
@@ -290,7 +296,8 @@ const THEMES = {
 // Live game-feel tunables — adjustable with [T] during play, persisted locally.
 const TUNING_DEFAULTS = {
   trauma: 1, decay: 1, impulse: 1, zoom: 1,
-  hitStop: 1, slowMo: 1, post: 1, flash: 1
+  hitStop: 1, slowMo: 1, post: 1, flash: 1,
+  boost: 0.7, boostAudio: 0.6
 };
 const FX_SCALE = 0.5; // post-FX buffers run at half resolution for high-DPI performance
 const BOOST_THRESHOLD = 10; // turbo engages above this; mirrored by .boost-tick at 10% in CSS
@@ -384,6 +391,8 @@ class CyberSnakeGame {
     this.boostEnergy = 100;
     this.maxBoostEnergy = 100;
     this.boostUsesCount = 0;
+    this.boost = new BoostSystem(this);
+    this.lastInterval = 0;
 
     // Active powerups
     this.activePowerups = { speed: 0, freeze: 0, magnet: 0, ghost: 0 };
@@ -682,7 +691,8 @@ class CyberSnakeGame {
   pulseHaptics(type, fatigue = 1, severity = 1) {
     const base = {
       core: 8, solar: 22, powerup: 16, turbo: 10,
-      achievement: 12, spawn: 16, death: 70, nearMiss: 14
+      achievement: 12, spawn: 16, death: 70, nearMiss: 14,
+      boostEmpty: 22, boostDenied: 6
     }[type] || 10;
     const scale = (0.5 + 0.5 * fatigue) * (type === 'nearMiss' ? (0.3 + 0.7 * severity) : 1);
     const ms = Math.max(4, Math.round(base * scale));
@@ -1280,7 +1290,7 @@ class CyberSnakeGame {
     if (kind === 'start') {
       this.particles.spawnShockwave(px, py, '#67e8f9', 44, 0.5);
       if (!playing) this.particles.spawnFloatingText(px, py - this.cellSize * 1.7, 'AGENT ONLINE', '#67e8f9', 12);
-      if (canCelebrate && window.soundEngine) {
+      if (canCelebrate && window.soundEngine && window.soundEngine.isFull) {
         window.soundEngine.playPowerup('flux');
         window.soundEngine.playImpact(0.35, 'bright');
       }
@@ -1291,7 +1301,7 @@ class CyberSnakeGame {
     if (!playing) this.particles.spawnFloatingText(px, py - this.cellSize * 1.7, 'SESSION COMPLETE', '#fbbf24', 12);
     if (canCelebrate) {
       this.slowMo = Math.max(this.slowMo, 0.12);
-      if (window.soundEngine) window.soundEngine.playAchievement();
+      if (window.soundEngine && window.soundEngine.isFull) window.soundEngine.playAchievement();
     }
   }
 
@@ -1311,7 +1321,7 @@ class CyberSnakeGame {
     if (ends) parts.push(ends === 1 ? 'SESSION COMPLETE' : `${ends} SESSIONS COMPLETE`);
     if (starts) parts.push(starts === 1 ? 'AGENT ONLINE' : `${starts} AGENTS ONLINE`);
     this.particles.spawnFloatingText(px, py - this.cellSize * 1.7, parts.join(' · '), color, 12);
-    if (this.impactEnabled && !this.reducedMotion && window.soundEngine) {
+    if (this.impactEnabled && !this.reducedMotion && window.soundEngine && window.soundEngine.isFull) {
       if (ends) window.soundEngine.playAchievement();
       else window.soundEngine.playPowerup('flux');
     }
@@ -1736,6 +1746,8 @@ class CyberSnakeGame {
     this.maxSessionCombo = 1;
     this.boostEnergy = this.maxBoostEnergy;
     this.boostUsesCount = 0;
+    this.boost.reset();
+    this.lastInterval = 0;
     this.elapsedGameTime = 0;
     this.startTime = performance.now();
     this.frenzyRemainingTime = 60;
@@ -1750,7 +1762,6 @@ class CyberSnakeGame {
     this.nearMissCooldown = 0;
     this.syncComboIntensity();
     this.hudCache = {};
-    this.boostReadyFlash = 0;
 
     if (this.difficulty === 'easy') this.baseStepInterval = 0.14;
     else if (this.difficulty === 'hard') this.baseStepInterval = 0.09;
@@ -1892,26 +1903,14 @@ class CyberSnakeGame {
   }
 
   setTurbo(active) {
-    if (active && this.boostEnergy > BOOST_THRESHOLD) {
-      if (!this.isBoosting) {
-        window.soundEngine.playTurbo();
-        window.soundEngine.playImpact(0.5, 'low');
-        if (this.snake.length > 0) {
-          const c = this.cellSize;
-          this.applyImpact('turbo', (this.snake[0].x + 0.5) * c, (this.snake[0].y + 0.5) * c, this.dir);
-        }
-        this.boostUsesCount++;
-        if (this.boostUsesCount >= 5) this.unlockAchievement('ach_turbo');
-      }
-      this.isBoosting = true;
-    } else {
-      this.isBoosting = false;
-    }
+    if (active) this.boost.press();
+    else this.boost.release();
   }
 
   togglePause() {
     if (this.state === 'PLAYING') {
       this.state = 'PAUSED';
+      this.boost.reset();
       this.pauseMenuIndex = 0;
       window.soundEngine.playMenuSelect();
       this.setHudVisible(false); // the pause report owns the frame now
@@ -2080,13 +2079,6 @@ class CyberSnakeGame {
     } else {
       this.snake.pop();
     }
-
-    if (this.isBoosting) {
-      const cellPx = this.cellSize;
-      const headPxX = (newHead.x + 0.5) * cellPx;
-      const headPxY = (newHead.y + 0.5) * cellPx;
-      this.particles.spawnSpeedTrail(headPxX, headPxY, this.theme.primary);
-    }
   }
 
   handleEatFood(food) {
@@ -2202,6 +2194,7 @@ class CyberSnakeGame {
 
   triggerDeath(reason = 'wall') {
     this.state = 'GAME_OVER';
+    this.boost.reset();
     this.setHudVisible(false); // clear the arena before the report slides in
     this.danger = { level: 0, kind: null, cell: null, side: null };
     this.dangerView = { level: 0, kind: null, cell: null, side: null, nearMiss: false, nearMissSeverity: 0 };
@@ -2321,7 +2314,9 @@ class CyberSnakeGame {
 
   loop(timestamp) {
     if (!this.lastTime) this.lastTime = timestamp;
-    const dt = Math.min(0.08, (timestamp - this.lastTime) / 1000);
+    // A frame timestamp can predate a performance.now() reset (start, resume),
+    // so clamp below zero too: negative time breaks canvas radii.
+    const dt = Math.max(0, Math.min(0.08, (timestamp - this.lastTime) / 1000));
     this.lastTime = timestamp;
 
     for (const key in this.impactCooldowns) {
@@ -2387,18 +2382,7 @@ class CyberSnakeGame {
 
     this.updateDangerTelegraph(dt);
 
-    const wasBoostReady = this.boostEnergy > BOOST_THRESHOLD;
-    if (this.isBoosting) {
-      this.boostEnergy = Math.max(0, this.boostEnergy - 45 * dt);
-      if (this.boostEnergy <= 0) this.isBoosting = false;
-    } else {
-      this.boostEnergy = Math.min(this.maxBoostEnergy, this.boostEnergy + 20 * dt);
-    }
-    // One clean ping when turbo becomes available again — no constant blinking.
-    if (!wasBoostReady && !this.isBoosting && this.boostEnergy > BOOST_THRESHOLD && this.state === 'PLAYING') {
-      this.boostReadyFlash = 0.5;
-    }
-    this.boostReadyFlash = Math.max(0, this.boostReadyFlash - dt);
+    this.boost.update(dt);
 
     for (let p in this.activePowerups) {
       if (this.activePowerups[p] > 0) {
@@ -2445,6 +2429,13 @@ class CyberSnakeGame {
     // Smooth head orientation damping
     const targetAngle = Math.atan2(this.dir.y, this.dir.x);
     this.headAngle = this.lerpAngle(this.headAngle, targetAngle, Math.min(1.0, dt * 24));
+
+    // A speed change (turbo, powerup) rescales the pending sub-step, so the
+    // interpolated head never jumps forward or back.
+    if (this.lastInterval && currentInterval !== this.lastInterval) {
+      this.accumulatedTime *= currentInterval / this.lastInterval;
+    }
+    this.lastInterval = currentInterval;
 
     this.accumulatedTime += dt;
     if (this.accumulatedTime >= currentInterval) {
@@ -2643,9 +2634,12 @@ class CyberSnakeGame {
       E['boost-bar-fill'].style.transform = `scaleX(${boostStep / 100})`;
     }
     const ready = this.boostEnergy > BOOST_THRESHOLD && !this.isBoosting;
-    if ((c.ready !== ready || c.boosting !== this.isBoosting) && E['boost-gauge']) {
+    const low = this.isBoosting && this.boost.lowness() > 0;
+    if ((c.ready !== ready || c.boosting !== this.isBoosting || c.boostLow !== low) && E['boost-gauge']) {
       c.ready = ready;
       c.boosting = this.isBoosting;
+      c.boostLow = low;
+      E['boost-gauge'].classList.toggle('is-low', low);
       E['boost-gauge'].classList.toggle('is-ready', ready);
       E['boost-gauge'].classList.toggle('is-active', this.isBoosting);
       E['boost-gauge'].setAttribute('aria-label', `${t.boost} ${boostStep}%`);
@@ -2714,6 +2708,7 @@ class CyberSnakeGame {
 
     // 1. Minimal Hairline Grid
     this.drawGrid(ctx, w, h);
+    this.boost.drawFocus(ctx, w, h);
 
     // 2. Monolith Hazards
     this.drawHazards(ctx);
@@ -3160,7 +3155,7 @@ class CyberSnakeGame {
       const perpY = this.dir.x * waveAmp;
 
       const segProgress = i / len;
-      const radius = (cell * 0.44) * (1.0 - segProgress * 0.36);
+      const radius = (cell * 0.44) * (1.0 - segProgress * 0.36) * this.boost.radiusScale(segProgress, len);
 
       interpPoints.push({
         x: pxX + perpX,
@@ -3168,6 +3163,8 @@ class CyberSnakeGame {
         radius
       });
     }
+
+    this.boost.drawStreaks(ctx, interpPoints[0], this.headAngle, cell, this.theme.primary);
 
     // 1. Draw smooth fluid body segments from tail to head
     for (let i = len - 1; i >= 1; i--) {
@@ -3194,14 +3191,11 @@ class CyberSnakeGame {
       ctx.fill();
     }
 
+    this.boost.drawPulse(ctx, interpPoints, cell);
+
     // 2. Sculpted Optical Head with smooth rotational damping
     const headPt = interpPoints[0];
     const headRadius = cell * 0.46;
-
-    // Spawn smooth continuous motion trail when boosting
-    if (this.isBoosting && Math.random() < 0.65) {
-      this.particles.spawnSpeedTrail(headPt.x, headPt.y, this.theme.primary);
-    }
 
     ctx.save();
     ctx.translate(headPt.x, headPt.y);
@@ -3255,6 +3249,12 @@ class CyberSnakeGame {
         ctx.restore();
       }
     }
+
+    this.boost.drawIgnition(ctx, cell);
+    // Only the head and its optics stretch; the state rings above stay circular.
+    const stretch = this.boost.headScale();
+    ctx.scale(stretch.x, stretch.y);
+    this.boost.drawTongue(ctx, headRadius, cell);
 
     // Head capsule
     ctx.fillStyle = this.theme.snakeHead;
@@ -3478,6 +3478,8 @@ class CyberSnakeGame {
         this.handleInput(1, 0);
       } else if (e.code === 'Space') {
         e.preventDefault();
+        // A key still held from a menu confirm must not ignite turbo.
+        if (e.repeat) return;
         if (this.state === 'GAME_OVER') {
           this.startGame();
         } else {
@@ -3496,6 +3498,12 @@ class CyberSnakeGame {
       if (e.code === 'Space') {
         this.setTurbo(false);
       }
+    });
+
+    // The keyup is lost when focus leaves mid-hold: let go for the player.
+    window.addEventListener('blur', () => this.setTurbo(false));
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.setTurbo(false);
     });
 
     // Touch swipe
@@ -3546,22 +3554,24 @@ class CyberSnakeGame {
 
     const boostBtn = document.getElementById('btn-turbo');
     if (boostBtn) {
-      boostBtn.addEventListener('touchstart', (e) => {
+      // Release only what the button engaged, so stray mouse events never cut a held Space.
+      let pressed = false;
+      const down = (e) => {
         e.preventDefault();
+        pressed = true;
         this.setTurbo(true);
-      });
-      boostBtn.addEventListener('touchend', (e) => {
-        e.preventDefault();
+      };
+      const up = () => {
+        if (!pressed) return;
+        pressed = false;
         this.setTurbo(false);
-      });
-      boostBtn.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        this.setTurbo(true);
-      });
-      boostBtn.addEventListener('mouseup', (e) => {
-        e.preventDefault();
-        this.setTurbo(false);
-      });
+      };
+      boostBtn.addEventListener('touchstart', down);
+      boostBtn.addEventListener('mousedown', down);
+      boostBtn.addEventListener('touchend', (e) => { e.preventDefault(); up(); });
+      boostBtn.addEventListener('touchcancel', up);
+      boostBtn.addEventListener('mouseleave', up);
+      window.addEventListener('mouseup', up);
     }
 
     // UI Buttons (Safely bound)
@@ -3735,13 +3745,6 @@ class CyberSnakeGame {
     });
 
     // Settings switches
-    const sfxCheckbox = document.getElementById('toggle-sfx');
-    if (sfxCheckbox) {
-      sfxCheckbox.addEventListener('change', (e) => {
-        window.soundEngine.setSfxEnabled(e.target.checked);
-      });
-    }
-
     const musicCheckbox = document.getElementById('toggle-music');
     if (musicCheckbox) {
       musicCheckbox.addEventListener('change', (e) => {
@@ -3800,10 +3803,14 @@ class CyberSnakeGame {
   adjustSettingsValue(delta) {
     const key = this.settingsKeys[this.settingsRowIndex];
     if (!key) return;
-    window.soundEngine.playMenuSelect();
+    // The sound row confirms after the change, so you hear the new profile.
+    if (key !== 'sfx') window.soundEngine.playMenuSelect();
 
-    if (key === 'sfx' || key === 'music') {
-      const el = document.getElementById(key === 'sfx' ? 'toggle-sfx' : 'toggle-music');
+    if (key === 'sfx') {
+      window.soundEngine.cycleProfile(delta);
+      window.soundEngine.playMenuSelect();
+    } else if (key === 'music') {
+      const el = document.getElementById('toggle-music');
       if (el) {
         el.checked = !el.checked;
         el.dispatchEvent(new Event('change'));
@@ -3830,7 +3837,10 @@ class CyberSnakeGame {
   }
 
   cycleSettingByAction(action) {
-    if (action === 'cycle-theme') {
+    if (action === 'cycle-sound') {
+      this.settingsRowIndex = 0;
+      this.adjustSettingsValue(1);
+    } else if (action === 'cycle-theme') {
       this.settingsRowIndex = 3;
       this.adjustSettingsValue(1);
     } else if (action === 'cycle-lang') {
@@ -3842,6 +3852,8 @@ class CyberSnakeGame {
   updateSettingsUI() {
     const impactToggle = document.getElementById('toggle-impact');
     if (impactToggle) impactToggle.checked = this.impactEnabled;
+    const musicToggle = document.getElementById('toggle-music');
+    if (musicToggle) musicToggle.checked = window.soundEngine.ambientEnabled;
 
     const rows = document.querySelectorAll('#settings-flat [data-setting-row]');
     rows.forEach((row, idx) => {
@@ -3850,7 +3862,9 @@ class CyberSnakeGame {
       const chip = row.querySelector('.value-chip');
       if (!chip) return;
       if (key === 'sfx') {
-        chip.textContent = (window.soundEngine && window.soundEngine.sfxEnabled) ? 'ON' : 'OFF';
+        const t = I18N[this.lang] || I18N.az;
+        const profile = window.soundEngine.profile;
+        chip.textContent = t[`sound${profile.charAt(0).toUpperCase()}${profile.slice(1)}`];
       } else if (key === 'music') {
         chip.textContent = (window.soundEngine && window.soundEngine.ambientEnabled) ? 'ON' : 'OFF';
       } else if (key === 'impact') {
@@ -4190,6 +4204,7 @@ class CyberSnakeGame {
   returnToMainMenu() {
     window.soundEngine.playTactileClick();
     this.state = 'START';
+    this.boost.reset();
     this.danger = { level: 0, kind: null, cell: null, side: null };
     this.dangerView = { level: 0, kind: null, cell: null, side: null, nearMiss: false, nearMissSeverity: 0 };
     this.prevDangerLevel = 0;

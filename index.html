@@ -378,13 +378,11 @@
 
               <div class="settings-section-label">AUDIO</div>
               <div class="settings-row" data-setting-row data-setting-key="sfx">
-                <span class="settings-row-label" data-i18n="sound">Taktil Səslər</span>
+                <span class="settings-row-label" data-i18n="sound">Səs Effektləri</span>
                 <span class="settings-row-control">
-                  <span class="value-chip" id="settings-sfx-val">ON</span>
-                  <label class="switch">
-                    <input id="toggle-sfx" type="checkbox" checked>
-                    <span class="slider"></span>
-                  </label>
+                  <span class="value-arrow">◀</span>
+                  <span class="value-chip value-clickable" id="settings-sfx-val" data-action="cycle-sound">SAKİT</span>
+                  <span class="value-arrow">▶</span>
                 </span>
               </div>
               <div class="settings-row" data-setting-row data-setting-key="music">
@@ -485,6 +483,8 @@
       <div class="tune-row"><label>Slow-mo</label><input id="tune-slowMo" type="range" min="0" max="2" step="0.05" value="1"><span id="val-slowMo">1.00</span></div>
       <div class="tune-row"><label>Post FX</label><input id="tune-post" type="range" min="0" max="1.5" step="0.05" value="1"><span id="val-post">1.00</span></div>
       <div class="tune-row"><label>Flash</label><input id="tune-flash" type="range" min="0" max="1.5" step="0.05" value="1"><span id="val-flash">1.00</span></div>
+      <div class="tune-row"><label>Boost FX</label><input id="tune-boost" type="range" min="0" max="1.8" step="0.05" value="0.7"><span id="val-boost">0.70</span></div>
+      <div class="tune-row"><label>Boost SFX</label><input id="tune-boostAudio" type="range" min="0" max="1.8" step="0.05" value="0.6"><span id="val-boostAudio">0.60</span></div>
     </div>
     <div class="tune-foot">
       <span>[T] BAĞLA</span>
@@ -495,6 +495,7 @@
   <!-- Engine Scripts -->
   <script src="audio.js"></script>
   <script src="particles.js"></script>
+  <script src="boost.js"></script>
   <script src="agent-link.js"></script>
   <script src="game.js"></script>
 </body>
