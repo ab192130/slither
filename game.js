@@ -89,6 +89,12 @@ const I18N = {
       desc: "6.5 saniyə ilanı fazadan çıxarır; divarların və öz quyruğunun içindən toxunmadan keçir.",
       stats: "6.5s Toxunulmazlıq • Faza Keçidi • Əfsanəvi"
     },
+    entity_signal: {
+      name: "Agent Signal",
+      sub: "Canlı Tool Nəticəsi • Telemetriya",
+      desc: "Lokal Claude Code agentinin tamamladığı əməliyyatdan doğan zərrə. Rəngi tool növünü bildirir: Read mavi, Edit/Write yaşıl, Bash narıncı, Grep/Glob bənövşəyi, MCP açıq sian. Mənimsənildikdə +25 xal və turbo enerjisi verir. Hər rəqib ilan bir aktiv agent sessiyasını təmsil edir.",
+      stats: "+25 Xal • +18 Turbo • 14s Ömür"
+    },
     entity_hazard: {
       name: "Monolith Pylon",
       sub: "Qara Monolit • Maneə",
@@ -191,6 +197,12 @@ const I18N = {
       desc: "Phases your mass for 6.5s, allowing effortless passage through walls and self body.",
       stats: "6.5s Intangible • Phase Shift • Exotic"
     },
+    entity_signal: {
+      name: "Agent Signal",
+      sub: "Live Tool Result • Telemetry",
+      desc: "A mote born from a completed operation of a local Claude Code agent. Its colour encodes the tool: Read blue, Edit/Write green, Bash amber, Grep/Glob violet, MCP cyan. Collecting it grants +25 points and turbo energy. Each rival snake represents one active agent session.",
+      stats: "+25 Points • +18 Turbo • 14s Lifetime"
+    },
     entity_hazard: {
       name: "Monolith Pylon",
       sub: "Obsidian Pylon • Hazard",
@@ -281,6 +293,29 @@ const TUNING_DEFAULTS = {
   hitStop: 1, slowMo: 1, post: 1, flash: 1
 };
 const FX_SCALE = 0.5; // post-FX buffers run at half resolution for high-DPI performance
+const BOOST_THRESHOLD = 10; // turbo engages above this; mirrored by .boost-tick at 10% in CSS
+const COMBO_RING_CIRCUMFERENCE = 2 * Math.PI * 18;
+
+// HUD semantic map. Colors mirror the --pw-* tokens in style.css :root.
+// Names stay out of the HUD: icon + draining ring + aria-label do the talking.
+const HUD_POWERUPS = {
+  speed: {
+    varName: '--pw-speed', labelKey: 'powerupSpeed', full: 5,
+    icon: '<svg viewBox="0 0 16 16"><path d="M2 4l4.5 4L2 12M9 4l4.5 4L9 12"/></svg>'
+  },
+  freeze: {
+    varName: '--pw-freeze', labelKey: 'powerupFreeze', full: 6,
+    icon: '<svg viewBox="0 0 16 16"><path d="M8 1.5v13M2.4 4.7l11.2 6.6M2.4 11.3l11.2-6.6M8 1.5L5.7 3.4M8 1.5l2.3 1.9M8 14.5l-2.3-1.9M8 14.5l2.3-1.9"/></svg>'
+  },
+  magnet: {
+    varName: '--pw-magnet', labelKey: 'powerupMagnet', full: 7,
+    icon: '<svg viewBox="0 0 16 16"><path d="M3.5 3v4.2a4.5 4.5 0 009 0V3"/><path d="M3.5 3h2.6M9.9 3h2.6"/></svg>'
+  },
+  ghost: {
+    varName: '--pw-ghost', labelKey: 'powerupGhost', full: 6.5,
+    icon: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5"/><path d="M5.2 8a2.8 2.8 0 015.6 0"/></svg>'
+  }
+};
 
 class CyberSnakeGame {
   constructor() {
@@ -362,6 +397,12 @@ class CyberSnakeGame {
     this.impactCooldowns = {};
     this.tuning = { ...TUNING_DEFAULTS };
 
+    // HUD is dirty-checked: no DOM writes on frames where nothing changed.
+    this.hudEls = null;
+    this.hudPowerEls = {};
+    this.hudCache = {};
+    this.boostReadyFlash = 0;
+
     // Imminent-collision telegraph: raw target + perceptually damped view.
     this.danger = { level: 0, kind: null, cell: null, side: null };
     this.dangerView = { level: 0, kind: null, cell: null, side: null, nearMiss: false, nearMissSeverity: 0 };
@@ -395,12 +436,20 @@ class CyberSnakeGame {
       { key: 'entity_flux', type: 'flux', tag: 'TEMPORAL' },
       { key: 'entity_magnet', type: 'magnet', tag: 'UTILITY' },
       { key: 'entity_ghost', type: 'ghost', tag: 'EXOTIC' },
+      { key: 'entity_signal', type: 'signal', tag: 'AGENT LINK' },
       { key: 'entity_hazard', type: 'hazard', tag: 'HAZARD' }
     ];
 
     // Attract Mode AI Snake
     this.aiAccumulated = 0;
     this.aiStepInterval = 0.13;
+
+    // Claude Code agent link (optional local telemetry)
+    this.agentLinkBound = false;
+    this.lastAgentSignalAt = 0;
+    // One rival ribbon per active agent session (attract mode + ghost overlay).
+    this.agentRivals = [];
+    this.agentRivalPalette = ['#67e8f9', '#a3e635', '#f472b6', '#c084fc', '#f59e0b', '#34d399', '#fb7185', '#38bdf8'];
 
     this.init();
   }
@@ -414,6 +463,7 @@ class CyberSnakeGame {
     this.updateLanguageUI();
     this.applyTheme(this.themeKey);
     this.renderStartScreenGrid();
+    this.initAgentLink();
 
     requestAnimationFrame((t) => this.loop(t));
   }
@@ -603,6 +653,7 @@ class CyberSnakeGame {
       window.soundEngine.duckAmbient(type === 'death' ? 0.7 : 0.4, type === 'death' ? 0.35 : 0.18);
     }
 
+    this.kickHud(type, dx, dy);
     this.pulseHaptics(type, F);
   }
 
@@ -1082,6 +1133,245 @@ class CyberSnakeGame {
     if (frenzyWrap) frenzyWrap.classList.toggle('hidden', this.mode !== 'frenzy');
   }
 
+  // --- CLAUDE CODE AGENT LINK (read-only local telemetry) ---
+
+  initAgentLink() {
+    const link = window.AgentLink;
+    if (!link || this.agentLinkBound) return;
+    this.agentLinkBound = true;
+
+    // A completed tool call becomes a collectable signal mote in the arena.
+    link.on('tool.result', (e) => {
+      if (e.ok === false) {
+        // Failure = a cold warning pulse only. The player is never punished
+        // for an agent's error — this stays entertainment, not extra work.
+        const pos = this.getRandomEmptyCell();
+        if (pos && this.particles) {
+          this.particles.spawnShockwave(
+            (pos.x + 0.5) * this.cellSize,
+            (pos.y + 0.5) * this.cellSize,
+            '#ef4444', 30, 0.35
+          );
+        }
+        return;
+      }
+      this.spawnAgentSignal(e.tool);
+    });
+
+    // Each live Claude session becomes a rival ribbon in the arena.
+    link.on('agents.snapshot', (e) => {
+      this.syncAgentRivals(e.agents || []);
+    });
+
+    // A tool call gives that agent's ribbon a short speed surge.
+    link.on('tool.use', (e) => {
+      const rival = this.agentRivals.find(r => r.id === e.session);
+      if (rival) rival.charge = 1;
+    });
+
+    // Agent throughput trickles into turbo. Busy agent = faster snake.
+    link.on('usage', (e) => {
+      if (this.state !== 'PLAYING' || !e.out) return;
+      this.boostEnergy = Math.min(this.maxBoostEnergy, this.boostEnergy + Math.min(6, e.out / 120));
+    });
+  }
+
+  spawnAgentSignal(tool) {
+    const now = performance.now();
+    if (now - this.lastAgentSignalAt < 180) return;
+    if (!this.foods || this.foods.length >= 14) return;
+    const pos = this.getRandomEmptyCell();
+    if (!pos) return;
+    this.lastAgentSignalAt = now;
+
+    const colors = (window.AgentLink && window.AgentLink.TOOL_COLORS) || {};
+    const color = colors[tool] || colors.tool || '#67e8f9';
+
+    this.foods.push({
+      x: pos.x,
+      y: pos.y,
+      type: 'signal',
+      color,
+      tool: tool || 'tool',
+      lifetime: 14,
+      age: 0,
+      entryDuration: 0.45
+    });
+
+    const cellPx = this.cellSize;
+    this.particles.spawnShockwave((pos.x + 0.5) * cellPx, (pos.y + 0.5) * cellPx, color, 30, 0.38);
+  }
+
+  // --- RIVAL AGENT RIBBONS (one per live Claude session) ---
+
+  syncAgentRivals(list) {
+    const seen = new Set();
+    list.forEach((a, idx) => {
+      if (!a || !a.id) return;
+      seen.add(a.id);
+      let rival = this.agentRivals.find(r => r.id === a.id);
+      if (!rival) {
+        rival = this.createAgentRival(a, idx);
+        this.agentRivals.push(rival);
+      }
+      rival.sub = !!a.sub;
+    });
+
+    for (let i = this.agentRivals.length - 1; i >= 0; i--) {
+      const r = this.agentRivals[i];
+      if (seen.has(r.id)) continue;
+      // Session ended — dissolve the ribbon where it stood.
+      const head = r.snake[0];
+      if (head && this.particles) {
+        this.particles.spawnEvaporate(
+          (head.x + 0.5) * this.cellSize,
+          (head.y + 0.5) * this.cellSize,
+          r.color
+        );
+      }
+      this.agentRivals.splice(i, 1);
+    }
+  }
+
+  createAgentRival(meta, idx) {
+    const palette = this.agentRivalPalette;
+    const color = palette[idx % palette.length];
+    const dirs = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }];
+    const dir = dirs[Math.floor(Math.random() * dirs.length)];
+    const cx = 3 + Math.floor(Math.random() * Math.max(1, this.gridWidth - 6));
+    const cy = 3 + Math.floor(Math.random() * Math.max(1, this.gridHeight - 6));
+    const clamp = (v, max) => Math.max(1, Math.min(max - 2, v));
+    const snake = [0, 1, 2].map(i => ({
+      x: clamp(cx - dir.x * i, this.gridWidth),
+      y: clamp(cy - dir.y * i, this.gridHeight)
+    }));
+
+    return {
+      id: meta.id,
+      sub: !!meta.sub,
+      color,
+      dir,
+      snake,
+      prevSnake: snake.map(s => ({ x: s.x, y: s.y })),
+      accumulated: Math.random() * 0.1,
+      interval: 0.15 + Math.random() * 0.06,
+      charge: 0,
+      age: 0
+    };
+  }
+
+  updateAgentRivals(dt) {
+    for (const r of this.agentRivals) {
+      r.age += dt;
+      r.charge = Math.max(0, r.charge - dt * 1.6);
+      const interval = r.interval * (r.charge > 0 ? 0.62 : 1);
+      r.accumulated += dt;
+      if (r.accumulated < interval) continue;
+      r.accumulated -= interval;
+      this.stepAgentRival(r);
+    }
+  }
+
+  stepAgentRival(r) {
+    if (!r.snake.length) return;
+    const head = r.snake[0];
+
+    // Prefer the nearest live signal mote; otherwise drift to arena centre.
+    let target = null;
+    let bestDist = Infinity;
+    for (const f of this.foods || []) {
+      if (f.type !== 'signal') continue;
+      const d = Math.abs(f.x - head.x) + Math.abs(f.y - head.y);
+      if (d < bestDist) { bestDist = d; target = f; }
+    }
+    if (!target) {
+      target = { x: Math.floor(this.gridWidth / 2), y: Math.floor(this.gridHeight / 2) };
+    }
+
+    const candidates = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }];
+    const valid = candidates.filter(m => !(m.x === -r.dir.x && m.y === -r.dir.y));
+
+    let bestMove = valid[0];
+    let bestScore = Infinity;
+    for (const m of valid) {
+      const nx = head.x + m.x;
+      const ny = head.y + m.y;
+      if (nx < 1 || ny < 1 || nx >= this.gridWidth - 1 || ny >= this.gridHeight - 1) continue;
+      let selfHit = false;
+      for (let i = 0; i < r.snake.length - 1; i++) {
+        if (r.snake[i].x === nx && r.snake[i].y === ny) { selfHit = true; break; }
+      }
+      if (selfHit) continue;
+      const score = Math.abs(target.x - nx) + Math.abs(target.y - ny);
+      if (score < bestScore) { bestScore = score; bestMove = m; }
+    }
+    if (!bestMove) return;
+
+    r.dir = bestMove;
+    r.prevSnake = r.snake.map(s => ({ x: s.x, y: s.y }));
+    const newHead = { x: head.x + r.dir.x, y: head.y + r.dir.y };
+    r.snake.unshift(newHead);
+
+    const eatIdx = (this.foods || []).findIndex(
+      f => f.type === 'signal' && f.x === newHead.x && f.y === newHead.y
+    );
+    if (eatIdx !== -1) {
+      const f = this.foods.splice(eatIdx, 1)[0];
+      this.particles.spawnFoodBurst(
+        (f.x + 0.5) * this.cellSize,
+        (f.y + 0.5) * this.cellSize,
+        f.color || '#67e8f9', 10, 0.7
+      );
+      if (r.snake.length > 7) r.snake.pop();
+    } else {
+      r.snake.pop();
+    }
+  }
+
+  drawAgentRivals(ctx) {
+    if (!this.agentRivals.length) return;
+    const cell = this.cellSize;
+    const playing = this.state === 'PLAYING';
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = `600 ${Math.max(8, cell * 0.34)}px Inter, sans-serif`;
+
+    for (const r of this.agentRivals) {
+      ctx.shadowColor = r.color;
+      ctx.shadowBlur = 12;
+      for (let i = r.snake.length - 1; i >= 0; i--) {
+        const s = r.snake[i];
+        const t = 1 - i / r.snake.length;
+        ctx.globalAlpha = (playing ? 0.18 : 0.3) + t * (playing ? 0.36 : 0.55);
+        ctx.fillStyle = r.color;
+        ctx.beginPath();
+        ctx.arc((s.x + 0.5) * cell, (s.y + 0.5) * cell, cell * (0.15 + t * 0.14), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+
+      const h = r.snake[0];
+      const hx = (h.x + 0.5) * cell;
+      const hy = (h.y + 0.5) * cell;
+      ctx.globalAlpha = playing ? 0.7 : 1;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(hx, hy, cell * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Readable ID tag: which agent is this ribbon?
+      ctx.globalAlpha = playing ? 0.42 : 0.8;
+      ctx.fillStyle = r.color;
+      ctx.fillText(
+        (r.sub ? '·' : '') + r.id.slice(0, 4).toUpperCase(),
+        hx,
+        hy - cell * 0.62
+      );
+    }
+    ctx.restore();
+  }
+
   // --- ATTRACT MODE: LIVING AUTONOMOUS AI SLITHER ---
 
   updateAISnake(dt) {
@@ -1227,6 +1517,8 @@ class CyberSnakeGame {
     this.prevDangerLevel = 0;
     this.nearMissCooldown = 0;
     this.syncComboIntensity();
+    this.hudCache = {};
+    this.boostReadyFlash = 0;
 
     if (this.difficulty === 'easy') this.baseStepInterval = 0.14;
     else if (this.difficulty === 'hard') this.baseStepInterval = 0.09;
@@ -1281,8 +1573,7 @@ class CyberSnakeGame {
       m.style.transform = '';
       m.style.opacity = '';
     });
-    const hud = document.getElementById('hud');
-    if (hud) hud.classList.remove('hidden');
+    this.setHudVisible(true);
   }
 
   generateHazards() {
@@ -1369,7 +1660,7 @@ class CyberSnakeGame {
   }
 
   setTurbo(active) {
-    if (active && this.boostEnergy > 10) {
+    if (active && this.boostEnergy > BOOST_THRESHOLD) {
       if (!this.isBoosting) {
         window.soundEngine.playTurbo();
         window.soundEngine.playImpact(0.5, 'low');
@@ -1391,6 +1682,7 @@ class CyberSnakeGame {
       this.state = 'PAUSED';
       this.pauseMenuIndex = 0;
       window.soundEngine.playMenuSelect();
+      this.setHudVisible(false); // the pause report owns the frame now
       const modal = document.getElementById('pause-modal');
       if (modal) modal.classList.remove('hidden');
       this.updatePauseMenuUI();
@@ -1399,6 +1691,7 @@ class CyberSnakeGame {
       window.soundEngine.playTactileClick();
       const modal = document.getElementById('pause-modal');
       if (modal) modal.classList.add('hidden');
+      this.setHudVisible(true);
       this.lastTime = performance.now();
     }
   }
@@ -1584,6 +1877,7 @@ class CyberSnakeGame {
     let basePts = 10;
     let particleColor = '#ffffff';
     let label = `+${basePts * this.combo}`;
+    let pickupKey = null;
 
     switch (food.type) {
       case 'core':
@@ -1592,6 +1886,17 @@ class CyberSnakeGame {
         window.soundEngine.playEat(this.combo);
         this.applyImpact('core', pxX, pxY, this.dir);
         window.soundEngine.playImpact(0.3, 'bright');
+        break;
+
+      case 'signal':
+        // Live Claude Code tool result — reward + a small turbo top-up.
+        basePts = 25;
+        label = `+${basePts * this.combo} ${food.tool || 'AGENT'}`;
+        particleColor = food.color || '#67e8f9';
+        window.soundEngine.playEat(this.combo);
+        window.soundEngine.playImpact(0.4, 'bright');
+        this.applyImpact('core', pxX, pxY, this.dir);
+        this.boostEnergy = Math.min(this.maxBoostEnergy, this.boostEnergy + 18);
         break;
 
       case 'solar':
@@ -1607,6 +1912,7 @@ class CyberSnakeGame {
         basePts = 20;
         particleColor = '#38bdf8';
         this.activePowerups.freeze = 6.0;
+        pickupKey = 'freeze';
         window.soundEngine.playPowerup('flux');
         label = I18N[this.lang].powerupFreeze;
         this.unlockAchievement('ach_freeze');
@@ -1618,6 +1924,7 @@ class CyberSnakeGame {
         basePts = 25;
         particleColor = '#a855f7';
         this.activePowerups.magnet = 7.0;
+        pickupKey = 'magnet';
         window.soundEngine.playPowerup('magnet');
         label = I18N[this.lang].powerupMagnet;
         this.applyImpact('powerup', pxX, pxY, this.dir, 'magnet');
@@ -1628,6 +1935,7 @@ class CyberSnakeGame {
         basePts = 30;
         particleColor = 'rgba(255, 255, 255, 0.85)';
         this.activePowerups.ghost = 6.5;
+        pickupKey = 'ghost';
         window.soundEngine.playPowerup('ghost');
         label = I18N[this.lang].powerupGhost;
         this.applyImpact('powerup', pxX, pxY, this.dir, 'ghost');
@@ -1657,10 +1965,12 @@ class CyberSnakeGame {
     }
 
     this.updateHUD();
+    if (pickupKey) this.announcePowerup(pickupKey, food.x, food.y);
   }
 
   triggerDeath(reason = 'wall') {
     this.state = 'GAME_OVER';
+    this.setHudVisible(false); // clear the arena before the report slides in
     this.danger = { level: 0, kind: null, cell: null, side: null };
     this.dangerView = { level: 0, kind: null, cell: null, side: null, nearMiss: false, nearMissSeverity: 0 };
     this.prevDangerLevel = 0;
@@ -1811,6 +2121,9 @@ class CyberSnakeGame {
   update(dt) {
     this.particles.update(dt);
 
+    // Rival agent ribbons live in both attract mode and gameplay (non-colliding).
+    if (this.agentRivals && this.agentRivals.length) this.updateAgentRivals(dt);
+
     // Attract Mode: Living simulation while on the Main Menu
     if (this.state === 'START') {
       this.updateAISnake(dt);
@@ -1828,7 +2141,7 @@ class CyberSnakeGame {
         this.triggerDeath('time');
         return;
       }
-      document.getElementById('frenzy-timer').textContent = `${Math.ceil(this.frenzyRemainingTime)}s`;
+      // The HUD owns this readout now; see updateHUD().
     }
 
     if (this.comboTimer > 0) {
@@ -1842,12 +2155,18 @@ class CyberSnakeGame {
 
     this.updateDangerTelegraph(dt);
 
+    const wasBoostReady = this.boostEnergy > BOOST_THRESHOLD;
     if (this.isBoosting) {
       this.boostEnergy = Math.max(0, this.boostEnergy - 45 * dt);
       if (this.boostEnergy <= 0) this.isBoosting = false;
     } else {
       this.boostEnergy = Math.min(this.maxBoostEnergy, this.boostEnergy + 20 * dt);
     }
+    // One clean ping when turbo becomes available again — no constant blinking.
+    if (!wasBoostReady && !this.isBoosting && this.boostEnergy > BOOST_THRESHOLD && this.state === 'PLAYING') {
+      this.boostReadyFlash = 0.5;
+    }
+    this.boostReadyFlash = Math.max(0, this.boostReadyFlash - dt);
 
     for (let p in this.activePowerups) {
       if (this.activePowerups[p] > 0) {
@@ -1881,7 +2200,7 @@ class CyberSnakeGame {
         const cellPx = this.cellSize;
         const pxX = (f.x + 0.5) * cellPx;
         const pxY = (f.y + 0.5) * cellPx;
-        const color = f.type === 'solar' ? '#f59e0b' : (f.type === 'flux' ? '#38bdf8' : (f.type === 'magnet' ? '#a855f7' : '#ffffff'));
+        const color = f.color || (f.type === 'solar' ? '#f59e0b' : (f.type === 'flux' ? '#38bdf8' : (f.type === 'magnet' ? '#a855f7' : '#ffffff')));
         this.particles.spawnEvaporate(pxX, pxY, color);
 
         this.foods.splice(i, 1);
@@ -1904,28 +2223,242 @@ class CyberSnakeGame {
     this.updateHUD();
   }
 
+  setHudVisible(visible) {
+    const hud = document.getElementById('hud');
+    if (!hud) return;
+    clearTimeout(this.hudHideTimer);
+    if (visible) {
+      hud.classList.remove('hidden', 'is-exiting');
+      if (!this.reducedMotion && hud.animate) {
+        hud.classList.remove('is-entering');
+        void hud.offsetWidth; // restart the entrance keyframe
+        hud.classList.add('is-entering');
+      }
+    } else if (!hud.classList.contains('hidden')) {
+      hud.classList.remove('is-entering');
+      hud.classList.add('is-exiting');
+      this.hudHideTimer = setTimeout(() => {
+        hud.classList.add('hidden');
+        hud.classList.remove('is-exiting');
+      }, this.reducedMotion ? 0 : 140);
+    }
+  }
+
+  // HUD inherits the world's time: boost quickens it, freeze/hit-stop/slow-mo
+  // stretch it, and the [T] Decay slider reaches it too. The visuals then speak
+  // the same language as the camera instead of running on a fixed web clock.
+  updateHudTimeScale() {
+    const hud = this.hudEls && this.hudEls['hud'];
+    if (!hud) return;
+    let s = 1;
+    if (this.hitStop > 0) s *= 0.3;
+    if (this.slowMo > 0) s *= Math.max(0.2, 1 - 0.45 * this.tuning.slowMo);
+    if (this.activePowerups.freeze > 0) s *= 0.75;
+    if (this.isBoosting) s *= 1.3;
+    s /= Math.max(0.5, Math.min(2, this.tuning.decay));
+    s = Math.max(0.25, Math.min(1.75, Math.round(s * 100) / 100));
+    if (this.reducedMotion) s = 1;
+    if (this.hudCache.timeScale !== s) {
+      this.hudCache.timeScale = s;
+      hud.style.setProperty('--hud-time-scale', s);
+    }
+  }
+
+  // Heavy impacts only — the HUD takes a damped counter-kick, never the full
+  // trauma. Runs on the pills, so it never fights the container's centering.
+  kickHud(type, dx = 0, dy = 0) {
+    if (type !== 'spawn' && type !== 'death' && type !== 'solar') return;
+    if (this.reducedMotion || !this.hudEls) return;
+    if (!dx && !dy) dy = -1; // time death has no travel direction
+    const mag = type === 'death' ? 2.2 : (type === 'solar' ? 1.6 : 1.2);
+    const duration = Math.round(220 * (this.hudCache.timeScale || 1));
+    const targets = [
+      [this.hudEls['hud-pill-left'], 1],
+      [this.hudEls['hud-center-group'], 0.6],
+      [this.hudEls['hud-pill-right'], 1]
+    ];
+    targets.forEach(([el, factor]) => {
+      if (!el || !el.animate) return;
+      const ox = (-dx * mag * factor).toFixed(2);
+      const oy = (-dy * mag * factor).toFixed(2);
+      el.animate([
+        { transform: 'translate(0px, 0px)' },
+        { transform: `translate(${ox}px, ${oy}px)` },
+        { transform: 'translate(0px, 0px)' }
+      ], { duration, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    });
+  }
+
+  // A pickup chip slides in from the arena cell it came from — the eye sees
+  // where the information originated without a single extra word.
+  announcePowerup(key, gx, gy) {
+    const el = this.hudPowerEls[key];
+    if (!el || this.reducedMotion || !el.root.animate) return;
+    const dx = gx - this.gridWidth / 2;
+    const dy = gy - this.gridHeight / 2;
+    const len = Math.hypot(dx, dy) || 1;
+    const dist = 8;
+    const duration = Math.round(260 * (this.hudCache.timeScale || 1));
+    el.root.animate([
+      { transform: `translate(${(dx / len * dist).toFixed(1)}px, ${(dy / len * dist).toFixed(1)}px)` },
+      { transform: 'translate(0px, 0px)' }
+    ], { duration, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+  }
+
+  // Resolve the semantic CSS tokens once; build one chip per powerup up front.
+  initHUD() {
+    const ids = [
+      'hud', 'hud-pill-left', 'hud-center-group', 'hud-pill-right',
+      'hud-score', 'hud-high-score', 'hud-length', 'hud-record-stat',
+      'hud-combo-gauge', 'hud-combo-val', 'combo-ring-fill', 'boost-gauge',
+      'boost-bar-fill', 'frenzy-timer-wrap', 'frenzy-timer', 'frenzy-ring'
+    ];
+    this.hudEls = {};
+    ids.forEach(id => { this.hudEls[id] = document.getElementById(id); });
+    if (!this.hudEls['hud-score']) return;
+
+    const cs = window.getComputedStyle(document.documentElement);
+    const root = document.getElementById('powerup-stack');
+    Object.keys(HUD_POWERUPS).forEach(key => {
+      const meta = HUD_POWERUPS[key];
+      meta.color = (cs.getPropertyValue(meta.varName) || '').trim() || '#f4f4f5';
+      if (!root) return;
+      const chip = document.createElement('div');
+      chip.className = 'powerup-chip hidden';
+      chip.innerHTML =
+        '<span class="pw-ring" aria-hidden="true"></span>' +
+        '<span class="pw-icon" aria-hidden="true">' + meta.icon + '</span>' +
+        '<span class="pw-time">0s</span>';
+      root.appendChild(chip);
+      this.hudPowerEls[key] = {
+        root: chip,
+        ring: chip.querySelector('.pw-ring'),
+        time: chip.querySelector('.pw-time'),
+        ratio: -1,
+        sec: -1
+      };
+    });
+    this.hudCache = {};
+  }
+
+  popHudScore() {
+    const el = this.hudEls && this.hudEls['hud-score'];
+    if (!el || this.reducedMotion || !el.animate) return;
+    // Anticipation → pop → follow-through, instead of a symmetric bump.
+    el.animate([
+      { transform: 'scale(1)', offset: 0 },
+      { transform: 'scale(0.97)', offset: 0.18 },
+      { transform: 'scale(1.16)', offset: 0.55 },
+      { transform: 'scale(1.03)', offset: 0.78 },
+      { transform: 'scale(1)', offset: 1 }
+    ], {
+      duration: Math.round(200 * (this.hudCache.timeScale || 1)),
+      easing: 'ease-out'
+    });
+  }
+
   updateHUD() {
-    document.getElementById('hud-score').textContent = this.formatNumber(this.score);
-    document.getElementById('hud-high-score').textContent = this.formatNumber(this.highScore);
-    document.getElementById('hud-length').textContent = this.snake.length;
+    const E = this.hudEls;
+    if (!E || !E['hud-score']) return;
+    this.updateHudTimeScale();
+    const c = this.hudCache;
+    const t = I18N[this.lang] || I18N.az;
 
-    const comboFill = document.getElementById('combo-bar-fill');
-    const comboRatio = this.comboTimer / this.comboDuration;
-    comboFill.style.width = `${Math.max(0, Math.min(1, comboRatio)) * 100}%`;
-    document.getElementById('hud-combo-val').textContent = `${this.combo}x`;
+    // Identity: the current score dominates; the record only wakes up near the finish.
+    if (c.score !== this.score) {
+      c.score = this.score;
+      E['hud-score'].textContent = this.formatNumber(this.score);
+      this.popHudScore();
+    }
+    if (c.high !== this.highScore) {
+      c.high = this.highScore;
+      E['hud-high-score'].textContent = this.formatNumber(this.highScore);
+    }
+    const recordState = this.highScore > 0 && this.score > this.highScore ? 2
+      : (this.highScore > 0 && this.score >= this.highScore * 0.9 ? 1 : 0);
+    if (c.recordState !== recordState) {
+      c.recordState = recordState;
+      const stat = E['hud-record-stat'];
+      if (stat) {
+        stat.classList.toggle('is-near', recordState === 1);
+        stat.classList.toggle('is-beaten', recordState === 2);
+      }
+    }
+    if (c.length !== this.snake.length) {
+      c.length = this.snake.length;
+      E['hud-length'].textContent = this.snake.length;
+    }
 
-    const boostFill = document.getElementById('boost-bar-fill');
-    boostFill.style.width = `${(this.boostEnergy / this.maxBoostEnergy) * 100}%`;
+    // Ephemeral resources: a numeral inside a draining ring, dimmed at rest.
+    if (c.combo !== this.combo) {
+      c.combo = this.combo;
+      E['hud-combo-val'].textContent = `${this.combo}x`;
+      if (E['hud-combo-gauge']) {
+        E['hud-combo-gauge'].setAttribute('aria-label', `${this.combo}x ${t.combo}`);
+        E['hud-combo-gauge'].classList.toggle('is-idle', this.combo <= 1);
+      }
+    }
+    const comboStep = Math.round(Math.max(0, Math.min(1, this.comboTimer / this.comboDuration)) * 40);
+    if (c.comboStep !== comboStep && E['combo-ring-fill']) {
+      c.comboStep = comboStep;
+      E['combo-ring-fill'].style.strokeDashoffset =
+        (COMBO_RING_CIRCUMFERENCE * (1 - comboStep / 40)).toFixed(1);
+    }
 
-    const powerupBadge = document.getElementById('powerup-badge');
-    const activeList = Object.keys(this.activePowerups).filter(k => this.activePowerups[k] > 0);
-    if (activeList.length > 0) {
-      powerupBadge.classList.remove('hidden');
-      const first = activeList[0];
-      const secLeft = Math.ceil(this.activePowerups[first]);
-      powerupBadge.textContent = `${first.toUpperCase()} ${secLeft}s`;
-    } else {
-      powerupBadge.classList.add('hidden');
+    const boostStep = Math.round(Math.max(0, Math.min(1, this.boostEnergy / this.maxBoostEnergy)) * 100);
+    if (c.boostStep !== boostStep && E['boost-bar-fill']) {
+      c.boostStep = boostStep;
+      E['boost-bar-fill'].style.transform = `scaleX(${boostStep / 100})`;
+    }
+    const ready = this.boostEnergy > BOOST_THRESHOLD && !this.isBoosting;
+    if ((c.ready !== ready || c.boosting !== this.isBoosting) && E['boost-gauge']) {
+      c.ready = ready;
+      c.boosting = this.isBoosting;
+      E['boost-gauge'].classList.toggle('is-ready', ready);
+      E['boost-gauge'].classList.toggle('is-active', this.isBoosting);
+      E['boost-gauge'].setAttribute('aria-label', `${t.boost} ${boostStep}%`);
+    }
+
+    // Every active powerup, not just the first. Localized names live in the
+    // accessible label so the visible HUD stays free of sentences.
+    Object.keys(HUD_POWERUPS).forEach(key => {
+      const el = this.hudPowerEls[key];
+      if (!el) return;
+      const secs = this.activePowerups[key] || 0;
+      if (secs <= 0) {
+        if (!el.root.classList.contains('hidden')) el.root.classList.add('hidden');
+        el.ratio = -1;
+        el.sec = -1;
+        return;
+      }
+      el.root.classList.remove('hidden');
+      const meta = HUD_POWERUPS[key];
+      const name = t[meta.labelKey] || key;
+      const rStep = Math.round(Math.max(0, Math.min(1, secs / meta.full)) * 50);
+      if (el.ratio !== rStep) {
+        el.ratio = rStep;
+        el.ring.style.setProperty('--p', `${(rStep / 50) * 100}%`);
+      }
+      const sec = Math.ceil(secs);
+      if (el.sec !== sec) {
+        el.sec = sec;
+        el.time.textContent = `${sec}s`;
+        el.root.title = `${name} ${sec}s`;
+        el.root.setAttribute('aria-label', `${name}: ${sec}s`);
+      }
+    });
+
+    if (this.mode === 'frenzy') {
+      const f = Math.ceil(this.frenzyRemainingTime);
+      if (c.frenzy !== f && E['frenzy-timer']) {
+        c.frenzy = f;
+        E['frenzy-timer'].textContent = f;
+      }
+      const fStep = Math.round(Math.max(0, Math.min(1, this.frenzyRemainingTime / 60)) * 50);
+      if (c.frenzyStep !== fStep && E['frenzy-ring']) {
+        c.frenzyStep = fStep;
+        E['frenzy-ring'].style.setProperty('--p', `${(fStep / 50) * 100}%`);
+      }
     }
   }
 
@@ -1955,6 +2488,9 @@ class CyberSnakeGame {
 
     // 3. Procedural Luminous Motes
     this.drawFoods(ctx);
+
+    // 3b. Rival agent ribbons (telemetry, non-colliding, under the player)
+    if (this.agentRivals && this.agentRivals.length) this.drawAgentRivals(ctx);
 
     // 4. Kinetic Snake Ribbon
     if (this.snake.length > 0) {
@@ -2308,6 +2844,46 @@ class CyberSnakeGame {
         ctx.beginPath();
         ctx.arc(0, 0, radius * 0.4, 0, Math.PI * 2);
         ctx.fill();
+
+      } else if (f.type === 'signal') {
+        // === AGENT SIGNAL (live tool result from a local Claude agent) ===
+        const sigColor = f.color || '#67e8f9';
+        const sigPulse = 1 + Math.sin(now * 7 + f.x) * 0.12;
+        ctx.scale(sigPulse, sigPulse);
+
+        const halo = ctx.createRadialGradient(0, 0, radius * 0.1, 0, 0, radius * 2.1);
+        halo.addColorStop(0, sigColor);
+        halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.globalAlpha = 0.32;
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        ctx.save();
+        ctx.rotate(now * 1.9);
+        ctx.strokeStyle = sigColor;
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(-radius * 0.55, -radius * 0.55, radius * 1.1, radius * 1.1);
+        ctx.restore();
+
+        ctx.fillStyle = sigColor;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crosshair ticks — reads as a data packet, not another pearl.
+        ctx.strokeStyle = sigColor;
+        ctx.globalAlpha = 0.45;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-radius * 1.3, 0); ctx.lineTo(-radius * 0.75, 0);
+        ctx.moveTo(radius * 0.75, 0); ctx.lineTo(radius * 1.3, 0);
+        ctx.moveTo(0, -radius * 1.3); ctx.lineTo(0, -radius * 0.75);
+        ctx.moveTo(0, radius * 0.75); ctx.lineTo(0, radius * 1.3);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
       }
 
       ctx.restore();
@@ -2399,6 +2975,55 @@ class CyberSnakeGame {
     ctx.translate(headPt.x, headPt.y);
     ctx.rotate(this.headAngle);
 
+    // Diegetic state lives where the eye already is — no HUD glance needed.
+    if (this.state === 'PLAYING') {
+      if (this.combo > 1) {
+        const strength = Math.min(1, (this.combo - 1) / 4);
+        const ratio = Math.max(0, Math.min(1, this.comboTimer / this.comboDuration));
+        const ringR = headRadius + cell * 0.22;
+        const lw = Math.max(2.5, cell * 0.11);
+
+        // Dim full track first — the lit arc then reads as a draining charge.
+        ctx.save();
+        ctx.globalAlpha *= 0.2;
+        ctx.strokeStyle = this.theme.accent;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.save();
+        ctx.globalAlpha *= 0.7 + 0.3 * strength;
+        ctx.strokeStyle = this.theme.accent;
+        ctx.lineWidth = lw;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = this.theme.accent;
+        ctx.shadowBlur = 5 + 9 * strength;
+        const end = -Math.PI / 2 + Math.PI * 2 * ratio;
+        ctx.beginPath();
+        ctx.arc(0, 0, ringR, -Math.PI / 2, end);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(Math.cos(end) * ringR, Math.sin(end) * ringR, lw * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      if (this.boostReadyFlash > 0) {
+        const p = 1 - this.boostReadyFlash / 0.5;
+        ctx.save();
+        ctx.globalAlpha *= (1 - p) * 0.6;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, headRadius + cell * (0.12 + p * 0.5), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     // Head capsule
     ctx.fillStyle = this.theme.snakeHead;
     ctx.beginPath();
@@ -2423,7 +3048,35 @@ class CyberSnakeGame {
     ctx.arc(eyeOffsetX + 0.8, eyeOffsetY, eyeRadius * 0.4, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.restore();
+    ctx.restore(); // head rotation
+
+    // A tiny upright chip makes the ring unambiguous: "3x", not just a glow.
+    if (this.state === 'PLAYING' && this.combo > 1) {
+      const label = `${this.combo}x`;
+      const fontPx = Math.max(10, Math.round(cell * 0.42));
+      ctx.save();
+      ctx.font = `700 ${fontPx}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const w = ctx.measureText(label).width + 12;
+      const h = fontPx + 8;
+      const cx = headPt.x;
+      const cy = headPt.y - headRadius - cell * 0.72 - h / 2;
+      ctx.globalAlpha *= 0.92;
+      ctx.fillStyle = 'rgba(8, 8, 12, 0.82)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, w / 2, h / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = this.theme.accent;
+      ctx.globalAlpha *= 0.55;
+      ctx.stroke();
+      ctx.globalAlpha = 1; // the numeral stays crisp even in spectral phase
+      ctx.fillStyle = this.theme.accent;
+      ctx.fillText(label, cx, cy + 0.5);
+      ctx.restore();
+    }
+
     ctx.restore();
   }
 
@@ -2760,6 +3413,7 @@ class CyberSnakeGame {
     }
 
     this.updateSettingsUI();
+    this.initHUD();
     this.bindTuning();
 
     // Video Game Console Menu Mouse Hover & Click
@@ -3228,6 +3882,38 @@ class CyberSnakeGame {
         ctx.arc(0, 0, radius * 0.45, 0, Math.PI * 2);
         ctx.fill();
 
+      } else if (item.type === 'signal') {
+        // Animated agent packet: rotating data frame + orbiting tool dot.
+        const sig = '#67e8f9';
+        const breath = 1 + Math.sin(now * 7) * 0.09;
+        ctx.scale(breath, breath);
+
+        const halo = ctx.createRadialGradient(0, 0, radius * 0.1, 0, 0, radius * 1.8);
+        halo.addColorStop(0, 'rgba(103, 232, 249, 0.5)');
+        halo.addColorStop(1, 'rgba(103, 232, 249, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.rotate(now * 1.6);
+        ctx.strokeStyle = sig;
+        ctx.lineWidth = 2.2;
+        ctx.strokeRect(-radius * 0.66, -radius * 0.66, radius * 1.32, radius * 1.32);
+        ctx.restore();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        const oa = now * 2.4;
+        ctx.fillStyle = '#a3e635';
+        ctx.beginPath();
+        ctx.arc(Math.cos(oa) * radius * 1.35, Math.sin(oa) * radius * 1.35, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
       } else if (item.type === 'hazard') {
         ctx.fillStyle = '#18181b';
         const s = radius * 1.25;
@@ -3268,7 +3954,7 @@ class CyberSnakeGame {
     this.activeScreen = null;
     document.querySelectorAll('.game-modal').forEach(m => m.classList.add('hidden'));
     document.getElementById('start-modal').classList.remove('hidden');
-    document.getElementById('hud').classList.add('hidden');
+    this.setHudVisible(false);
     this.draw();
   }
 }

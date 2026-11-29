@@ -75,5 +75,109 @@ Texniki: trayma **kadr başına yox, saniyə başına** azalır (60/120/144 Hz e
 
 ---
 
+## ◈ HUD Dizayn Sistemi
+
+HUD oyunun üzərində veb-overlay deyil, oyunun öz qatıdır. Üç zona və üç hərəkət sürəti var:
+
+- **Sol — kimlik**: dominant xal (yeyişlə `0.97 → 1.16 → 1.03 → 1` anticipation + follow-through pop), rekord isə "ghost" rəqəmdir; yalnız rekordun 90%-nə çatanda işıqlanır, keçəndə `↑` ilə qeyd olunur.
+- **Mərkəz — vəziyyət**: bütün aktiv gücləndiricilər eyni anda göstərilir; hər biri **ikon + boşalan halqa + saniyə** (kiçik ekranda yalnız halqa). Tam lokalizasiya olunmuş ad `title`/`aria-label`-dədir — görünən HUD cümlə daşımır. Taym-atak eyni dildə seqmentli halqaya çevrilib.
+- **Sağ — resurslar**: kombo rəqəmi boşalan halqanın içində (1× olduqda sönük); turbo zolağı `scaleX` ilə hərəkət edir və **10 vahidlik aktivasiya astanası** kiçik tick ilə işarələnib. Astana keçildiyində başın üzərində bir dəfəlik ağ impulslu halqa çırpılır — davamlı yanıb-sönmə yoxdur.
+- **Diegetic qat**: kombo, başın ətrafında qalın (≥2.5 px) parıldayan doldurulma yayı, solğun track və yayın ucunda ağ nöqtə ilə oxunur; üstündə isə dik **`3x`** etiketi mənanı açıq edir. Turbo-hazır siqnalı da başdadır. Göz arenadan ayrılmır; təhlükə indikatoru da dünyadadır (`drawDanger`).
+- **Tokenlar**: `--pw-speed / --pw-freeze / --pw-magnet / --pw-ghost` rəngləri `style.css :root`-da, `HUD_POWERUPS` xəritəsi `game.js`-də; `--hud-meter / --hud-soft` vaxtları isə 150 / 300 ms (giriş 200, çıxış 140 ms). Bir rəng iki məna daşımır.
+- **Texniki**: `updateHUD()` dirty-checked — dəyişməyən dəyərlər üçün DOM-a yazılmır; zolaqlar `width` əvəzinə `transform: scaleX()` istifadə edir; HUD heç bir pointer event qəbul etmir. HUD `#canvas-wrapper`-in içində, bütün modalların altındadır və **yalnız `PLAYING` vəziyyətində görünür** — pause, ölüm və menyuda çərçivəni tərk etmir. `prefers-reduced-motion` pop və keçidləri söndürür.
+- **Kinetik ux**: HUD dünya ilə **eyni fizikanı, yarım amplitudu** paylaşır. `--hud-time-scale` hər kadrda oyundan törəyir: turbo keçidləri 1.3× sürətləndirir, freeze 0.75×, slow-mo və hit-stop yavaşladır, `[T] → Decay` də HUD-ə təsir edir. Yalnız ağır hadisələrdə (spawn / solar / death) üç HUD zonası zərbəyə **1–2 px əks istiqamətdə** yay kimi cavab verir; hər yeyişdə yox. Gücləndirici çipi arenada alındığı xanadan 8 px sürüşərək yerinə oturur. Giriş 200 ms, çıxış 140 ms + yuxarı sürüşmə — modal özü 250 ms-də gəlir, aralarında nefəs boşluğu var. Kombo 1× və turbo hazır olmayanda HUD demək olar kiə hərəkətsizdir (ambient nəbz yoxdur).
+- **Validasiya**: 5 saniyəlik baxış testi — "Xal? Turbo hazırdırmı? Təhlükə haradan gəlir?" suallarına səhv cavab verilirsə, iyerarxiya yenidən nəzərdən keçirilir.
+
+---
+
 ## 🌐 Brauzerdə İşə Salmaq
 Aktiv server: **[http://localhost:8000/](http://localhost:8000/)**
+
+---
+
+## ◉ AGENT LINK — iş gedərkən oyun
+
+Konsept: Claude Code lokall agentləri işləyərkən boş vaxt əyləncəli dəyərləndirilir. Arenadakı hərəkət agentlərin real fəaliyyətindən qidalanır.
+
+### İşə salmaq
+```powershell
+node bridge.js
+```
+Sonra oyunu aç: **[http://localhost:8000/](http://localhost:8000/)**. Bridge avtomatik qoşulur. Qapalı olduqda oyun klassik Attract Mode-da tam işləyir.
+
+- `http://127.0.0.1:8787/health` — bridge vəziyyəti
+- `[G]` — NEURAL LINK panelini aç / bağla (localStorage-də saxlanır)
+- `?agentBridge=http://...:8787/events` — alternativ ünvan
+
+### Xəritə
+| Agent hadisəsi | Oyunda |
+|---|---|
+| Tool uğuru | Rəngli **signal zərrəsi** (+25 xal, turbo +18) |
+| Tool xətası | Qırmızı zərbə dalğası (oyunçu cəzalandırılmır) |
+| Token axını (`output_tokens`) | Turbo zolağına kiçik əlavə |
+| Agent sessiyası | Panelində canlı AGENTS / TOK/s / TOOLS sayğacları + arenada **rəqib ilan** (hər sessiya üçün bir, üstündə qısa ID) |
+| Tool çağırışı | Həmin agentin rəqib ilanı qısa sürət impulsu alır |
+
+Rəqib ilanlar toqquşdurmur (oyunçu cəzalandırılmır); `PLAYING` zamanı yarımşəffaf fon qatı kimi çizilir, menyu ekranında isə tam parlaqdır. Yeni **Agent Signal** entitysi `KVANT KODEKSİ → AGENT LINK` bölməsində tam təsvir və animasiyalı preview ilə izah olunur; yeyəndə üzən yazıda tool adı görünür (məs. `+25 Edit`).
+
+Rənglər: `Read` mavi, `Edit/Write` yaşıl, `Bash` narıncı, `Grep/Glob` bənövşəyi, `Web*` sian, `MCP` açıq sian.
+
+### Məxfilik
+`bridge.js` yalnız **metadata** oxuyur və ötürür: tool adı, uğur bayrağı, token sayğacları, sessiyanın qısa ID-si. Prompt mətnləri, kod, fayl yolları, tool input/output **heç vaxt** şəbəkəyə çıxmır. Server yalnız `127.0.0.1`-ə bağlanır və `~/.claude/projects/**/*.jsonl` fayllarını read-only oxuyur. Heç bir qlobal Claude hook / settings dəyişikliyi tələb olunmur.
+
+---
+
+## ☁️ Vercel-ə deploy
+
+**Oyun: bəli. Agent Link: indiki qaydada xeyr.**
+
+Səbəb: `bridge.js` sənin kompüterində uzunömürlü Node prosesi olaraq `~/.claude/projects` qovluğunu oxuyur. Vercel serverless funksiyalarında nə sənin ev qovluğun, nə davamlı proses, nə də SSE üçün açıq saxlanılan bağlantı var. Statik fayllar Vercel-ə problemsiz qurulur, lakin brauzer `127.0.0.1:8787`-ə qoşula bilmədiyi üçün panel `OFFLINE` qalır və oyun klassik rejimdə işləyir (heç nə sınmır).
+
+### İşlətmək üçün seçimlər
+
+1. **Yerli oyun (tövsiyə):** `python -m http.server 8000` + `node bridge.js` — tam funksional.
+2. **Vercel + lokal bridge:** Oyun Vercel-də, bridge evdə açıq qalsın. Brauzerə ünvanı ver:
+   `https://<sayt>.vercel.app/?agentBridge=https://<tunnel>/events`
+   Burada `<tunnel>` evdəki 8787 portuna açılan **TLS tüneli** olmalıdır (Cloudflare Tunnel / ngrok / Caddy + Let's Encrypt). Birbaşa `http://127.0.0.1:8787` HTTPS səhifəsindən **mixed-content** səbəbiylə bloklana bilər — etibarlı deyil.
+3. **Bridge-i VPS-də işlətmək:** Yalnız transkriptlər oradadırsa məna daşıyır; əks halda ev maşını tələb olunur.
+4. **Hook əsaslı alternativ:** Claude Code hookları lokall eventləri Vercel API route-a POST edə bilər, amma bu qlobal `settings.json` dəyişikliyi tələb edir (bu prototip qəsdən read-only qalıb).
+
+Ünvan həmçinin `localStorage.slither_agent_url` ilə də təyin edilə bilər; dəyişdikdən sonra səhifəni yeniləyin.
+
+## 🖥️ Tauri Desktop App (əsas desktop versiyası)
+
+Ayrı bridge prosesi lazım deyil: Rust backend transkriptləri birbaşa oxuyur, WebView eyni oyunu göstərir. Mixed-content, tunnel, əlavə server yoxdur.
+
+### Qurmaq və işlətmək
+```powershell
+node sync-app.js                       # veb fayllarını src-tauri/app/ içərisinə yenilə
+cd src-tauri
+cargo build --release
+.\target\release\slither-agent-link.exe
+```
+
+Veb fayllarında (`game.js`, `style.css`, `agent-link.js` və s.) dəyişiklik edəndə **hər dəfə** `node sync-app.js` çağırın, sonra yenidən build edin.
+
+Backend testləri:
+```powershell
+cd src-tauri
+cargo test --release     # metadata-only + cold-start testləri
+```
+Release exe ~9.2 MB, native WebView2 render. Screenshot: `tauri-shot.png`. Panel statusu `DESKTOP`.
+
+### Necə işləyir
+- `src-tauri/src/main.rs` — `bridge.js`-in Rust portu: `~/.claude/projects/**/*.jsonl` read-only, 400 ms poll, 9 s sessiya idle, 5 s token window.
+- `agent-link.js` Tauri mühitini avtomatik tanıyır və SSE əvəzinə `invoke('agent_snapshot')` ilə 500 ms-də sorğu atır. Hadisə axını və oyun inteqrasiyası dəyişməz.
+
+### Electrobun arxivi
+
+Electrobun variantı aktiv layihədən çıxarıldı; tam surəti `D:\.tmp\opencode\electrobun-backup\` altında saxlanılır (Hutch devkit və build artefaktları istisna). Geri qaytarmaq üçün qovluğu köçürüb `node sync-electrobun.js` + `hutch electrobun build --env=stable` kifayətdir.
+
+---
+
+## 📦 Dostlarla paylaşma / public release
+
+- **Windows imzalama:** Tauri `tauri.conf.json` → `bundle.windows` altında `certificateThumbprint`, `digestAlgorithm` və `timestampUrl` ilə imzalanan MSI/NSIS build yarada bilər. Kod sertifikatı (SmartScreen reputasiyası üçün EV tövsiyə olunur) lazımdır — bu şərt hər frameworkdə eynidir.
+- İmzasız build yalnız lokal istifadədə problemsizdir; başqasına göndərəndə SmartScreen xəbərdarlığı gözlənilir.
+- **Updater:** Tauri üçün `@tauri-apps/plugin-updater` əlavə edilə bilər (imzalı manifest tələb edir); hazırda qurulmayıb. Arxivdəki Electrobun variantında `release.baseUrl` ilə SHA-256 checksum + delta patch mexanizmi hazır idi.
+- Məxfilik qaydası dəyişməz: yalnız metadata, heç bir prompt/kod/fayl yolu.

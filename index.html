@@ -17,53 +17,55 @@
   <!-- App Wrapper -->
   <div id="game-container">
     
-    <!-- Floating Dynamic Island HUD -->
-    <div id="hud" class="hidden">
-      <!-- Left: Tabular Numeric Score & Best -->
-      <div class="hud-pill">
-        <div class="hud-stat">
-          <span class="hud-label" data-i18n="score">XAL</span>
-          <span id="hud-score" class="hud-value">000</span>
-        </div>
-        <div class="hud-stat">
-          <span class="hud-label" data-i18n="highScore">REKORD</span>
-          <span id="hud-high-score" class="hud-value">000</span>
-        </div>
-      </div>
-
-      <!-- Center: Status / Multiplier Pill -->
-      <div class="hud-center-group">
-        <div id="powerup-badge" class="powerup-pill hidden">SPEED 5s</div>
-        <div id="frenzy-timer-wrap" class="hidden"><span id="frenzy-timer">60s</span></div>
-      </div>
-
-      <!-- Right: Length & Precision Micro Meters -->
-      <div class="hud-pill">
-        <div class="hud-stat">
-          <span class="hud-label" data-i18n="length">ÖLÇÜ</span>
-          <span id="hud-length" class="hud-value">4</span>
-        </div>
-        
-        <!-- Multiplier Meter -->
-        <div class="meter-wrap">
-          <span id="hud-combo-val" style="font-size: 11px; font-weight: 600; color: var(--accent);">1x</span>
-          <div class="meter-track">
-            <div id="combo-bar-fill" class="meter-fill"></div>
-          </div>
-        </div>
-
-        <!-- Turbo Meter -->
-        <div class="meter-wrap">
-          <div class="meter-track">
-            <div id="boost-bar-fill" class="meter-fill" style="width: 100%;"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <!-- Main Viewport -->
     <div id="canvas-wrapper">
       <canvas id="game-canvas"></canvas>
+
+      <!-- In-game HUD: lives inside the canvas frame, below every modal.
+           Identity / state / resources. Decorative, never interactive. -->
+      <div id="hud" class="hidden" aria-label="HUD">
+        <div id="hud-pill-left" class="hud-pill hud-pill--left">
+          <div class="hud-stat hud-stat--hero">
+            <span class="hud-label" data-i18n="score">XAL</span>
+            <span id="hud-score" class="hud-value hud-value--hero">000</span>
+          </div>
+          <div class="hud-stat hud-stat--record" id="hud-record-stat">
+            <span class="hud-label" data-i18n="highScore">REKORD</span>
+            <span id="hud-high-score" class="hud-value hud-value--ghost">000</span>
+          </div>
+        </div>
+
+        <div id="hud-center-group" class="hud-center-group">
+          <div id="powerup-stack" class="powerup-stack" aria-live="off"></div>
+          <div id="frenzy-timer-wrap" class="frenzy-chip hidden">
+            <span id="frenzy-ring" class="frenzy-ring" aria-hidden="true"></span>
+            <span id="frenzy-timer">60</span><span aria-hidden="true">s</span>
+          </div>
+        </div>
+
+        <div id="hud-pill-right" class="hud-pill hud-pill--right">
+          <div class="hud-stat hud-stat--length">
+            <span class="hud-label" data-i18n="length">ÖLÇÜ</span>
+            <span id="hud-length" class="hud-value">4</span>
+          </div>
+          <div id="hud-combo-gauge" class="combo-gauge" role="img" aria-label="1x">
+            <svg viewBox="0 0 44 44" aria-hidden="true">
+              <circle class="gauge-track" cx="22" cy="22" r="18"></circle>
+              <circle id="combo-ring-fill" class="gauge-fill" cx="22" cy="22" r="18"></circle>
+            </svg>
+            <span id="hud-combo-val">1x</span>
+          </div>
+          <div id="boost-gauge" class="boost-gauge" role="img" aria-label="TURBO">
+            <svg class="boost-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M9 1.5L3.5 9h3.2l-.7 5.5L12.5 7H9.3z"></path>
+            </svg>
+            <div class="meter-track">
+              <div id="boost-bar-fill" class="meter-fill"></div>
+              <span class="boost-tick" aria-hidden="true"></span>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- VIDEO GAME TITLE SCREEN OVERLAY -->
       <div id="start-modal" class="game-modal title-screen-active">
@@ -497,6 +499,7 @@
   <!-- Engine Scripts -->
   <script src="audio.js"></script>
   <script src="particles.js"></script>
+  <script src="agent-link.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
