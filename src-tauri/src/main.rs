@@ -18,6 +18,9 @@ use tauri::Manager;
 const POLL_MS: u64 = 400;
 const REGISTRY_MS: u128 = 1000;
 const SESSION_IDLE_MS: u128 = 9000;
+/// A tool call still waiting for its result keeps a session active (long
+/// Grep / Bash / WebSearch / subagent) — but never longer than this.
+const PENDING_MAX_MS: u128 = 10 * 60 * 1000;
 const TOKEN_WINDOW_MS: u128 = 5000;
 const MAX_QUEUE: usize = 300;
 
@@ -37,6 +40,8 @@ struct SessionInfo {
     ended: bool,
     ended_at: Instant,
     end_reason: String,
+    /// tool_use ids that have not received a tool_result yet.
+    pending: HashSet<String>,
 }
 
 impl Default for SessionInfo {
@@ -45,7 +50,8 @@ impl Default for SessionInfo {
         Self {
             full_id: String::new(), name: String::new(), project: String::new(),
             sub: false, started_at: now, last_seen: now, tools: 0, faults: 0,
-            ended: false, ended_at: now, end_reason: String::new()
+            ended: false, ended_at: now, end_reason: String::new(),
+            pending: HashSet::new()
         }
     }
 }
@@ -132,6 +138,7 @@ fn close_session(state: &mut AgentState, id: &str, reason: &str) {
             s.ended = true;
             s.ended_at = Instant::now();
             s.end_reason = reason.to_string();
+            s.pending.clear();
             s.name.clone()
         }
         _ => return,
@@ -197,6 +204,7 @@ fn handle_line(state: &mut AgentState, line: &str, filepath: &Path) {
                     let label = tool_label(tool_name);
                     if let Some(id) = block.get("id").and_then(Value::as_str) {
                         state.tool_names.insert(id.to_string(), label.clone());
+                        if let Some(s) = state.sessions.get_mut(&sid) { s.pending.insert(id.to_string()); }
                     }
                     push_event(state, "tool.use", json!({
                         "tool": label, "session": sid, "name": name, "sub": sub
@@ -220,6 +228,7 @@ fn handle_line(state: &mut AgentState, line: &str, filepath: &Path) {
                     s.tools += 1;
                     if !ok { s.faults += 1; }
                     s.last_seen = Instant::now();
+                    s.pending.remove(key);
                 }
                 push_event(state, "tool.result", json!({
                     "tool": tool, "ok": ok, "session": sid, "name": name, "sub": sub
@@ -284,16 +293,29 @@ fn sync_registry(state: &mut AgentState) {
     for id in ids {
         let open = next.contains_key(&id);
         let stale = state.sessions.get(&id)
-            .map(|s| now.duration_since(s.last_seen).as_millis() >= SESSION_IDLE_MS)
+            .map(|s| {
+                let quiet = now.duration_since(s.last_seen).as_millis();
+                quiet >= SESSION_IDLE_MS && (s.pending.is_empty() || quiet >= PENDING_MAX_MS)
+            })
             .unwrap_or(true);
         if !open && stale { close_session(state, &id, "closed"); }
     }
 }
 
-fn status_of(s: &SessionInfo) -> &'static str {
-    if s.ended { "done" }
-    else if Instant::now().duration_since(s.last_seen).as_millis() < SESSION_IDLE_MS { "active" }
-    else { "idle" }
+/// A session is active while its transcript is moving OR while Claude Code
+/// itself reports it busy (thinking, long Grep/Bash/WebSearch, subagents —
+/// all of which can be silent in the transcript for a long time).
+/// Without a registry entry, an unanswered tool call keeps it active.
+fn status_of(s: &SessionInfo, registry_status: Option<&str>) -> &'static str {
+    if s.ended { return "done"; }
+    let quiet = Instant::now().duration_since(s.last_seen).as_millis();
+    if quiet < SESSION_IDLE_MS { return "active"; }
+    match registry_status.map(|v| v.to_ascii_lowercase()) {
+        Some(v) if v.contains("busy") || v.contains("running") || v.contains("working") => "active",
+        Some(_) => "idle",
+        None if !s.pending.is_empty() && quiet < PENDING_MAX_MS => "active",
+        None => "idle",
+    }
 }
 
 fn scan_dir(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
@@ -348,7 +370,7 @@ fn agent_snapshot(state: tauri::State<'_, Arc<Mutex<AgentState>>>) -> Value {
     let (mut active, mut idle, mut done) = (0, 0, 0);
 
     for (id, sess) in s.sessions.iter() {
-        let status = status_of(sess);
+        let status = status_of(sess, s.registry.get(id).map(|r| r.1.as_str()));
         match status { "active" => active += 1, "idle" => idle += 1, _ => done += 1 }
         agents.push(json!({
             "id": id,
@@ -420,6 +442,30 @@ mod tests {
         assert_eq!(s.queue[1]["data"]["tool"], "Edit");
         assert_eq!(s.queue[3]["data"]["ok"], true);
         assert_eq!(s.token_totals.get("test-1234"), Some(&42));
+    }
+
+    #[test]
+    fn long_silent_tool_calls_stay_active() {
+        let quiet = SessionInfo {
+            last_seen: Instant::now() - Duration::from_millis(SESSION_IDLE_MS as u64 + 5000),
+            ..Default::default()
+        };
+        // Claude Code reports the session busy (e.g. a long Grep): stay active.
+        assert_eq!(status_of(&quiet, Some("busy")), "active");
+        // Registry says idle and the transcript is quiet: idle.
+        assert_eq!(status_of(&quiet, Some("idle")), "idle");
+        // No registry entry: an unanswered tool call keeps it active.
+        let mut pending = SessionInfo { last_seen: quiet.last_seen, ..Default::default() };
+        assert_eq!(status_of(&pending, None), "idle");
+        pending.pending.insert("tu_1".into());
+        assert_eq!(status_of(&pending, None), "active");
+        // tool_use → tool_result pairing clears the pending set.
+        let mut s = AgentState::default();
+        let path = PathBuf::from("session.jsonl");
+        handle_line(&mut s, r#"{"type":"assistant","sessionId":"grep-1","message":{"role":"assistant","content":[{"type":"tool_use","id":"tu_9","name":"Grep"}]}}"#, &path);
+        assert!(s.sessions["grep-1"].pending.contains("tu_9"));
+        handle_line(&mut s, r#"{"type":"user","sessionId":"grep-1","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu_9"}]}}"#, &path);
+        assert!(s.sessions["grep-1"].pending.is_empty());
     }
 
     #[test]

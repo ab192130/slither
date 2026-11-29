@@ -27,6 +27,9 @@ const SESSIONS_DIR = process.env.CLAUDE_SESSIONS_DIR
 const POLL_MS = 400;
 const REGISTRY_MS = 1000;
 const SESSION_IDLE_MS = 9000;
+// A tool call still waiting for its result keeps a session active (long
+// Grep / Bash / WebSearch / subagent) — but never longer than this.
+const PENDING_MAX_MS = 10 * 60 * 1000;
 const SNAPSHOT_MS = 1500;
 const KEEPALIVE_MS = 15000;
 const TOKEN_WINDOW_MS = 5000;
@@ -100,7 +103,8 @@ function ensureSession(id, meta) {
       faults: 0,
       ended: false,
       endedAt: 0,
-      endReason: ''
+      endReason: '',
+      pending: new Set()   // tool_use ids without a tool_result yet
     };
     sessions.set(id, s);
     emit('session.start', { session: id, name: s.name, sub: s.sub });
@@ -114,6 +118,7 @@ function closeSession(id, reason) {
   s.ended = true;
   s.endedAt = Date.now();
   s.endReason = reason;
+  s.pending.clear();
   emit('session.end', { session: id, name: s.name, reason });
 }
 
@@ -156,6 +161,7 @@ function handleLine(line, filepath) {
       if (!block || typeof block !== 'object') continue;
       if (block.type === 'tool_use') {
         if (block.id && block.name) toolNames.set(String(block.id), toolLabel(block.name));
+        if (block.id) s.pending.add(String(block.id));
         emit('tool.use', { tool: toolLabel(block.name), session: id, name: s.name, sub });
       }
     }
@@ -171,7 +177,7 @@ function handleLine(line, filepath) {
       s.tools++;
       if (!ok) s.faults++;
       emit('tool.result', { tool, ok, session: id, name: s.name, sub });
-      if (key) toolNames.delete(key);
+      if (key) { toolNames.delete(key); s.pending.delete(key); }
     }
   }
 }
@@ -220,16 +226,25 @@ function syncRegistry() {
 
   // Registry file gone = session no longer open.
   for (const [id, s] of sessions) {
-    if (!next.has(id) && !s.ended && now - s.lastSeen > SESSION_IDLE_MS) {
+    const quiet = now - s.lastSeen;
+    const waitingOnTool = s.pending.size > 0 && quiet < PENDING_MAX_MS;
+    if (!next.has(id) && !s.ended && quiet > SESSION_IDLE_MS && !waitingOnTool) {
       closeSession(id, 'closed');
     }
   }
 }
 
+// Active while the transcript is moving OR while Claude Code itself reports
+// the session busy (thinking, long Grep/Bash/WebSearch, subagents — all of
+// which can be silent in the transcript). Without a registry entry, an
+// unanswered tool call keeps it active. Mirrors status_of() in main.rs.
 function statusOf(s) {
   if (s.ended) return 'done';
-  if (Date.now() - s.lastSeen < SESSION_IDLE_MS) return 'active';
-  return 'idle';
+  const quiet = Date.now() - s.lastSeen;
+  if (quiet < SESSION_IDLE_MS) return 'active';
+  const reg = registry.get(s.id);
+  if (reg) return /busy|running|working/i.test(reg.rawStatus || '') ? 'active' : 'idle';
+  return s.pending.size > 0 && quiet < PENDING_MAX_MS ? 'active' : 'idle';
 }
 
 function snapshot() {
