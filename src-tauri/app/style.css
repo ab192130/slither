@@ -662,14 +662,6 @@ body {
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
 }
 
-.cmd-idx {
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--text-tertiary);
-  font-feature-settings: "tnum";
-  min-width: 18px;
-}
-
 .cmd-cursor {
   font-size: 13px;
   color: var(--accent);

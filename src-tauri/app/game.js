@@ -3779,8 +3779,6 @@ class CyberSnakeGame {
 
   // ENTITY ARCHIVE
   showCodexModal(silent = false) {
-    const countEl = document.getElementById('codex-count');
-    if (countEl) countEl.textContent = `${String(this.codexEntities.length).padStart(2, '0')} / ${String(this.codexEntities.length).padStart(2, '0')}`;
     this.renderCodexList();
     if (!silent) this.openScreen('codex-modal');
   }
