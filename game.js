@@ -83,7 +83,7 @@ const I18N = {
     entity_magnet: {
       name: "Quantum Magnet",
       sub: "Qravitasiya Dipolu • Cəzb",
-      desc: "7 saniyə ərzində 7 xana radiusundakı bütün zərrələri ilanın başına doğru cəzb edir.",
+      desc: "7 saniyə ərzində 7 xana radiusundakı xal zərrələrini (core, signal, solar) ilanın başına çəkib yığır. Gücləndiricilərə təsir etmir.",
       stats: "7s Müddət • 7 Xana Radius • Xüsusi"
     },
     entity_ghost: {
@@ -194,7 +194,7 @@ const I18N = {
     entity_magnet: {
       name: "Quantum Magnet",
       sub: "Gravitational Dipole • Pull",
-      desc: "Draws all entities within a 7-cell radius directly into the snake head for 7s.",
+      desc: "For 7s, pulls score motes (core, signal, solar) within 7 cells into the snake head and collects them. Power-ups are unaffected.",
       stats: "7s Field • 7-Cell Pull • Utility"
     },
     entity_ghost: {
@@ -324,6 +324,15 @@ const HUD_POWERUPS = {
   }
 };
 
+// Quantum Magnet: score motes only — when to take a power-up stays the player's call.
+const MAGNET_PULL = {
+  types: new Set(['core', 'signal', 'solar']),
+  radius: 7,              // cells
+  baseDuration: 0.22,     // seconds of flight at point-blank range
+  durationPerCell: 0.016,
+  arrivalGap: 0.06        // spacing between collections so cues never stack
+};
+
 class CyberSnakeGame {
   constructor() {
     this.canvas = document.getElementById('game-canvas');
@@ -348,6 +357,7 @@ class CyberSnakeGame {
     this.foods = [
       { x: startX + 5, y: startY, type: 'core', lifetime: Infinity, age: 0 }
     ];
+    this.resetMagnetPull();
 
     // State
     this.state = 'START';
@@ -549,6 +559,7 @@ class CyberSnakeGame {
       (this.snake || []).forEach(clamp);
       (this.prevSnake || []).forEach(clamp);
       (this.foods || []).forEach(clamp);
+      (this.pulledFoods || []).forEach(f => { clamp(f); clamp(f.pull.from); });
       (this.hazards || []).forEach(clamp);
       (this.agentRivals || []).forEach(r => {
         (r.snake || []).forEach(clamp);
@@ -770,8 +781,8 @@ class CyberSnakeGame {
       }
       if (found) break;
 
-      // The last `s` tail cells vacate as the snake advances, so ignore them.
-      const limit = Math.max(0, this.snake.length - s);
+      // Tail cells vacate as the snake advances (later if growth is pending).
+      const limit = Math.max(0, this.snake.length - Math.max(0, s - this.pendingGrowth));
       for (let i = 0; i < limit; i++) {
         if (this.snake[i].x === x && this.snake[i].y === y) {
           found = { level: levelFor(s), kind: 'self', cell: { x, y }, side: null };
@@ -1793,6 +1804,7 @@ class CyberSnakeGame {
     this.prevSnake = this.snake.map(s => ({ x: s.x, y: s.y }));
 
     this.foods = [];
+    this.resetMagnetPull();
     this.hazards = [];
     this.particles.reset();
 
@@ -1874,9 +1886,82 @@ class CyberSnakeGame {
   // Rivals and natural expiry can drain the arena of motes. Always leave the
   // player something to chase — a lost pickup must never soft-lock a session.
   ensureFoodSupply() {
-    if (!this.foods || this.foods.length === 0 || !this.foods.some(f => f.type === 'core')) {
+    const isCore = f => f.type === 'core';
+    if (!(this.foods || []).some(isCore) && !this.pulledFoods.some(isCore)) {
       this.spawnFood('core');
     }
+  }
+
+  // --- QUANTUM MAGNET ---
+  // A captured mote leaves the grid (`foods`) for `pulledFoods`: from then on it
+  // cannot expire or be contested, and it is always collected on arrival.
+  resetMagnetPull() {
+    this.pulledFoods = [];
+    this.pullCooldown = 0;
+    this.pendingGrowth = 0;
+  }
+
+  updateMagnetPull(dt) {
+    if (!this.snake.length) return;
+    const wraps = this.mode === 'portal' || this.activePowerups.ghost > 0;
+
+    if (this.activePowerups.magnet > 0) {
+      const head = this.snake[0];
+      for (let i = this.foods.length - 1; i >= 0; i--) {
+        const f = this.foods[i];
+        // Let the birth animation finish so a fresh mote is seen before it flies.
+        if (!MAGNET_PULL.types.has(f.type) || f.age < (f.entryDuration || 0.45)) continue;
+
+        let dx = Math.abs(head.x - f.x);
+        let dy = Math.abs(head.y - f.y);
+        if (wraps) {
+          dx = Math.min(dx, this.gridWidth - dx);
+          dy = Math.min(dy, this.gridHeight - dy);
+        }
+        const dist = Math.hypot(dx, dy);
+        if (dist > MAGNET_PULL.radius) continue;
+
+        this.foods.splice(i, 1);
+        f.lifetime = Infinity;
+        f.pull = {
+          from: { x: f.x, y: f.y },
+          elapsed: 0,
+          duration: MAGNET_PULL.baseDuration + dist * MAGNET_PULL.durationPerCell,
+          progress: 0
+        };
+        this.pulledFoods.push(f);
+      }
+    }
+
+    this.pullCooldown = Math.max(0, this.pullCooldown - dt);
+    if (!this.pulledFoods.length) return;
+
+    // Home in on the head as it is drawn, not on its logical cell.
+    const stepProgress = Math.max(0, Math.min(1, this.accumulatedTime / this.getCurrentInterval()));
+    const head = this.getWrappedInterpolation(
+      this.prevSnake[0], this.snake[0], stepProgress, this.gridWidth, this.gridHeight
+    );
+
+    for (const f of this.pulledFoods) {
+      const p = f.pull;
+      p.elapsed += dt;
+      p.progress = Math.min(1, p.elapsed / p.duration);
+      const eased = p.progress * p.progress; // accelerate into the head
+      const pos = wraps
+        ? this.getWrappedInterpolation(p.from, head, eased, this.gridWidth, this.gridHeight)
+        : { x: p.from.x + (head.x - p.from.x) * eased, y: p.from.y + (head.y - p.from.y) * eased };
+      f.x = pos.x;
+      f.y = pos.y;
+    }
+
+    if (this.pullCooldown > 0) return;
+    const arrived = this.pulledFoods.findIndex(f => f.pull.progress >= 1);
+    if (arrived === -1) return;
+
+    const food = this.pulledFoods.splice(arrived, 1)[0];
+    this.pullCooldown = MAGNET_PULL.arrivalGap;
+    this.pendingGrowth++;
+    this.handleEatFood(food);
   }
 
   getRandomEmptyCell() {
@@ -2061,7 +2146,8 @@ class CyberSnakeGame {
 
     // Self-intersection
     if (this.activePowerups.ghost <= 0) {
-      for (let i = 0; i < this.snake.length - 1; i++) {
+      const limit = this.snake.length - (this.pendingGrowth > 0 ? 0 : 1);
+      for (let i = 0; i < limit; i++) {
         if (this.snake[i].x === newHead.x && this.snake[i].y === newHead.y) {
           this.triggerDeath('self');
           return;
@@ -2089,6 +2175,8 @@ class CyberSnakeGame {
     if (eatenIdx !== -1) {
       const food = this.foods.splice(eatenIdx, 1)[0];
       this.handleEatFood(food);
+    } else if (this.pendingGrowth > 0) {
+      this.pendingGrowth--;
     } else {
       this.snake.pop();
     }
@@ -2393,23 +2481,7 @@ class CyberSnakeGame {
       }
     }
 
-    // Magnet Physics
-    if (this.activePowerups.magnet > 0 && this.snake.length > 0) {
-      const head = this.snake[0];
-      for (let food of this.foods) {
-        const dx = head.x - food.x;
-        const dy = head.y - food.y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist <= 7 && dist > 0.1) {
-          food.x += (dx / dist) * 2.8 * dt;
-          food.y += (dy / dist) * 2.8 * dt;
-          if (dist < 0.8) {
-            food.x = head.x;
-            food.y = head.y;
-          }
-        }
-      }
-    }
+    this.updateMagnetPull(dt);
 
     // Food lifecycle with graceful dissolution
     for (let i = this.foods.length - 1; i >= 0; i--) {
@@ -2814,7 +2886,7 @@ class CyberSnakeGame {
     const now = performance.now() * 0.004;
 
     ctx.save();
-    for (let f of this.foods) {
+    for (let f of this.foods.concat(this.pulledFoods)) {
       const pxX = (f.x + 0.5) * cell;
       const pxY = (f.y + 0.5) * cell;
       const radius = cell * 0.38;
@@ -2848,7 +2920,7 @@ class CyberSnakeGame {
       let leanX = 0;
       let leanY = 0;
       let proximity = 0;
-      if (this.snake && this.snake.length > 0) {
+      if (!f.pull && this.snake && this.snake.length > 0) {
         const head = this.snake[0];
         const dx = head.x - f.x;
         const dy = head.y - f.y;
@@ -2861,8 +2933,10 @@ class CyberSnakeGame {
       }
 
       // 4. Smooth Floating Vertical Bobbing
-      const bob = Math.sin(now * 3.8 + f.x * 2.2 + f.y * 1.8) * (cell * 0.065);
-      const totalScale = Math.max(0.01, entryScale * exitScale);
+      // Motes in flight stay on their path and shrink as they are drawn in.
+      const bob = f.pull ? 0 : Math.sin(now * 3.8 + f.x * 2.2 + f.y * 1.8) * (cell * 0.065);
+      const pullScale = f.pull ? 1 - 0.45 * f.pull.progress : 1;
+      const totalScale = Math.max(0.01, entryScale * exitScale * pullScale);
 
       ctx.save();
       ctx.translate(pxX + leanX + trembleX, pxY + leanY + bob + trembleY);
@@ -4211,6 +4285,8 @@ class CyberSnakeGame {
     window.soundEngine.playTactileClick();
     this.state = 'START';
     this.boost.reset();
+    this.resetMagnetPull();
+    this.ensureFoodSupply(); // the attract snake needs a mote if one was in flight
     this.danger = { level: 0, kind: null, cell: null, side: null };
     this.dangerView = { level: 0, kind: null, cell: null, side: null, nearMiss: false, nearMissSeverity: 0 };
     this.prevDangerLevel = 0;
