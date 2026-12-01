@@ -1903,8 +1903,91 @@ input:checked + .slider:before {
 
 /* SESSION REPORT */
 .report-body {
-  justify-content: center;
+  /* "safe" keeps the top reachable when a short window has to scroll. */
+  justify-content: safe center;
+  overflow-y: auto;
   gap: 26px;
+}
+
+.report-body > * {
+  flex-shrink: 0;
+}
+
+.report-share {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.report-share h3 {
+  margin: 0;
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.share-bar {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.share-bar i {
+  flex-basis: 0;
+  min-width: 3px;
+}
+
+.share-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-label);
+  color: var(--text-secondary);
+}
+
+.share-item::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--sc);
+}
+
+.share-item.is-you {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.share-name {
+  max-width: 18ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.share-level,
+.share-left {
+  color: var(--text-tertiary);
+}
+
+.share-item strong {
+  font-feature-settings: "tnum";
+  color: var(--text-primary);
 }
 
 .report-hero {

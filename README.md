@@ -235,6 +235,11 @@ Onlar artıq **pickup uğrunda rəqabət edirlər**:
 - hər rəqibin 1.1 s yemək cooldown-u var — arena "süpürülmür"; yedikləri zərrənin yerinə dərhal yeni `core` doğulur, arena heç vaxt pickupsız qalmır.
 - rəqib yeyəndə oyunçununkindən aşağı, küt və qlobal olaraq 260 ms-lə limitlənmiş bir ton eşidilir (yalnız `PLAYING` və pəncərə fokusda olduqda); SAKİT profilində tək yumşaq ton, TAM profilində iki detunelənmiş pluck.
 
+**Nəticələr:** iki yerdə görünür, heç biri oyunu kəsmir.
+
+- Rəqib arenadan çıxanda (iş bitəndə və ya sessiya bağlananda) dağıldığı yerdə qısa etiket qalır: `ad •• · 7 mote`. Heç nə yeməyibsə, səssiz gedir.
+- `Session Report`-da **Arena Payı**: həmin oyunda toplanan mote-ların sənin və agentlərin arasında bölgüsü. Sən həmişə birincisən (bu reytinq deyil), ən çox yeyən 4 agent göstərilir, qalanı bir sətirdə cəmlənir. `✓` arenadan çıxmış sessiyadır. Heç bir rəqib mote götürməyibsə, bölmə gizlənir.
+
 Panel flash-ı aradan qaldırılıb: siyahı və hadisə lentinin HTML-i yalnız **dəyişəndə** DOM-a yazılır; giriş animasiyası çıxarılıb, yalnız faza nəbzi qalır.
 
 ### Məxfilik
