@@ -202,7 +202,19 @@ Hamısı `TƏSİR EFFEKTLƏRİ` açarına və `prefers-reduced-motion`-a tabedir
 
 ### Rəqib ilanlar və resurs rəqabəti
 
-Rəqib ilanlar oyunçunun **eyni siluetini** daşıyır: sub-piksel interpolyasiya, axıcı gövdə, ellips baş və qoşa optik sensor. İncə fərqlər onları "başqa agent" kimi oxunur qılar: agentə görə rəng, gövdədə kəsikli mərkəz xətti, yarımşəffaf çizim və başın üstündə qısa ID (`SRC·`, `SHAD…`).
+Rəqib ilanlar oyunçunun **eyni siluetini** daşıyır: sub-piksel interpolyasiya, axıcı gövdə, ellips baş və qoşa optik sensor. İncə fərqlər onları "başqa agent" kimi oxunur qılar: agentə görə rəng, üst-üstə düşən seqmentlərin muncuq izi ilə yarımşəffaf çizim və başın üstündə qısa ID (`SRC·`, `SHAD…`).
+
+**Rollar** (`rivals.js`): rəng sessiyanı göstərir, forma və hərəkət isə onun hazırda nə etdiyini. Rolu `agent-link.js` son 8 tool çağırışından oxuyur (oyundan asılı deyil): ilk rol üçün eyni növdən 2, dəyişmək üçün 5 çağırış lazımdır. `Agent / Task` işləyərkən (ən azı 20 s) rol Dirijor olur.
+
+| Rol | Tool | Oyunda |
+|---|---|---|
+| Kəşfiyyatçı | Read, Grep, Glob | nazik, mote-u uzaqdan görür, marşrut nöqtələri və skan halqası |
+| Qurucu | Edit, Write | qalın, uzun (11), yavaş; udduğu mote gövdədən keçir |
+| İcraçı | Bash, PowerShell | düz xəttdə dash, arxada iz |
+| Səyyah | WebFetch, WebSearch | yaxın mote-u özünə çəkir |
+| Dirijor | Agent, Task | iki kiçik köməkçi ilan; onlar mote yemir |
+
+Rolu olmayan sessiya adi görünüşdə qalır. Bütün rəqiblər ən qısa yolu axtarır, monolitlərdən qaçır və eyni mote-un dalınca ikisi getmir. Tool tarixçəsi oxunmadığı üçün rol oyun açıldıqdan sonrakı çağırışlarla yaranır.
 
 Onlar artıq **pickup uğrunda rəqabət edirlər**:
 - `signal` və `core` zərrələrini yığa bilərlər; yeyəndə kiçik partlayış + `SRC +1` yazısı görünür;

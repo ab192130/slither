@@ -36,10 +36,24 @@
   // Tool hues live on arena motes only — never in the sidebar.
   const TOOL_COLORS = {
     Read: '#38bdf8', Write: '#a3e635', Edit: '#a3e635', MultiEdit: '#a3e635',
-    Bash: '#f59e0b', Grep: '#c084fc', Glob: '#c084fc', WebFetch: '#22d3ee',
+    Bash: '#f59e0b', PowerShell: '#f59e0b', Grep: '#c084fc', Glob: '#c084fc', WebFetch: '#22d3ee',
     WebSearch: '#22d3ee', Task: '#f472b6', Agent: '#f472b6', Skill: '#e879f9',
     TodoWrite: '#94a3b8', MCP: '#67e8f9', tool: '#e4e4e7'
   };
+
+  // What a session is doing, read from the tools it calls. Roles are
+  // game-agnostic: each game decides how to show them.
+  const ROLE_BY_TOOL = {
+    Read: 'scout', Grep: 'scout', Glob: 'scout',
+    Edit: 'builder', Write: 'builder', MultiEdit: 'builder', NotebookEdit: 'builder',
+    Bash: 'runner', PowerShell: 'runner', BashOutput: 'runner', KillShell: 'runner',
+    WebFetch: 'voyager', WebSearch: 'voyager',
+    Agent: 'conductor', Task: 'conductor'
+  };
+  const ROLE_WINDOW = 8;      // recent tool calls that count
+  const ROLE_FIRST = 2;       // calls of one kind that give a first role
+  const ROLE_SWITCH = 5;      // calls of one kind that replace the role
+  const CONDUCT_MS = 20000;   // a delegation stays visible at least this long
 
   // Session identity palette: six hues chosen to stay distinct as 8px dots
   // on near-black. Red is reserved for faults, amber for the player.
@@ -207,7 +221,8 @@
     let s = state.sessions.get(key);
     if (!s) {
       s = { id: key, name: key, project: '', status: '', sub: false, flashUntil: 0,
-        startedAt: Date.now(), lastSeenAt: Date.now(), lastToolAt: 0, endedAt: 0, tools: 0, faults: 0 };
+        startedAt: Date.now(), lastSeenAt: Date.now(), lastToolAt: 0, endedAt: 0, tools: 0, faults: 0,
+        role: null, recent: [], delegating: 0, conductUntil: 0 };
       state.sessions.set(key, s);
     }
     if (meta) {
@@ -216,6 +231,28 @@
       if (typeof meta.sub === 'boolean') s.sub = meta.sub;
     }
     return s;
+  }
+
+  // The role changes only when another kind of work clearly takes over, so a
+  // single stray call never flips it. Delegating overrides it while it lasts.
+  function trackRole(s, tool) {
+    const role = ROLE_BY_TOOL[tool];
+    if (!role) return;
+    if (role === 'conductor') {
+      s.delegating++;
+      s.conductUntil = Date.now() + CONDUCT_MS;
+      return;
+    }
+    s.recent.push(role);
+    if (s.recent.length > ROLE_WINDOW) s.recent.shift();
+    const count = s.recent.filter(r => r === role).length;
+    if (count >= (s.role ? ROLE_SWITCH : ROLE_FIRST)) s.role = role;
+  }
+
+  function roleOf(id) {
+    const s = state.sessions.get(String(id || ''));
+    if (!s) return null;
+    return s.delegating > 0 || Date.now() < s.conductUntil ? 'conductor' : s.role;
   }
 
   function pushHistory(entry) {
@@ -250,6 +287,7 @@
         const s = getSession(data.session, data);
         setStatus(s, 'done');
         s.endedAt = Date.now();
+        s.delegating = s.conductUntil = 0;
         pushHistory({ kind: 'done', sid: s.id, ts: data.ts });
         refreshGlobalPhase();
         dispatch('session.end', data);
@@ -261,6 +299,7 @@
         setStatus(s, 'active');
         s.lastSeenAt = s.lastToolAt = Date.now();
         s.tools++;
+        trackRole(s, data.tool);
         state.lastEvent = data;
         dirty = true;
         dispatch('tool.use', data);
@@ -274,6 +313,7 @@
         s.lastSeenAt = s.lastToolAt = Date.now();
         s.tools++;
         if (!ok) s.faults++;
+        if (ROLE_BY_TOOL[data.tool] === 'conductor' && s.delegating > 0) s.delegating--;
         state.lastEvent = data;
         state.toolTotal++;
         if (!ok) state.failTotal++;
@@ -302,6 +342,8 @@
           seen.add(s.id);
           // Snapshot status is authoritative — it comes from the registry.
           setStatus(s, a.status || s.status || 'idle');
+          // A call cut off without a result must not leave the session delegating.
+          if (s.status === 'idle' || s.status === 'done') s.delegating = 0;
           s.tools = a.tools || 0;
           s.faults = a.faults || 0;
           // Tauri sends "ms ago"; bridge.js sends an absolute epoch. Accept both.
@@ -709,6 +751,7 @@
     TOOL_COLORS,
     PHASE,
     colorFor,
+    roleOf,
     shortName,
     get hoverId() { return state.hoverId; },
     setHover,
