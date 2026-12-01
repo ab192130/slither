@@ -83,7 +83,7 @@ fn tool_label(name: &str) -> String {
     match name {
         "Read" | "Write" | "Edit" | "MultiEdit" | "Bash" | "Grep" | "Glob"
         | "WebFetch" | "WebSearch" | "Task" | "TodoWrite" | "NotebookEdit"
-        | "BashOutput" | "KillShell" | "Skill" | "Agent" | "ExitPlanMode" => name.to_string(),
+        | "BashOutput" | "KillShell" | "Skill" | "Agent" | "ExitPlanMode" | "PowerShell" => name.to_string(),
         _ if name.starts_with("mcp__") => "MCP".to_string(),
         _ => "tool".to_string(),
     }

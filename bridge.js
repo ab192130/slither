@@ -59,7 +59,7 @@ function toolLabel(name) {
 const KNOWN = new Set([
   'Read', 'Write', 'Edit', 'MultiEdit', 'Bash', 'Grep', 'Glob',
   'WebFetch', 'WebSearch', 'Task', 'TodoWrite', 'NotebookEdit',
-  'BashOutput', 'KillShell', 'Skill', 'Agent', 'ExitPlanMode'
+  'BashOutput', 'KillShell', 'Skill', 'Agent', 'ExitPlanMode', 'PowerShell'
 ]);
 
 function n(v) { return typeof v === 'number' && isFinite(v) && v >= 0 ? v : 0; }
