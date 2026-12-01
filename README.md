@@ -214,6 +214,18 @@ Rəqib ilanlar oyunçunun **eyni siluetini** daşıyır: sub-piksel interpolyasi
 | Səyyah | WebFetch, WebSearch | yaxın mote-u özünə çəkir |
 | Dirijor | Agent, Task | iki kiçik köməkçi ilan; onlar mote yemir |
 
+**Səviyyələr:** sessiyanın uğurlu tool çağırışları onu yüksəldir (10 çağırışda 2, 30 çağırışda 3; oyun açıq olduğu müddətdə sayılır). Səviyyə adın yanında nöqtələrlə görünür, yüksələndə bir dəfə halqa çıxır. Yüksək səviyyə daha uzun və bir az sürətlidir; Kəşfiyyatçı 2-dən marşrut çəkir, İcraçı 2-dən dash edir, Səyyahın radiusu və Dirijorun köməkçi sayı səviyyə ilə böyüyür. Uğursuz çağırışda həmin ilan ~1 saniyə səndələyir.
+
+**Rəqabət** (`TƏNZİMLƏMƏLƏR → AGENT LINK`, yadda qalır):
+
+| Ayar | İki yemək arası | Oyun zamanı |
+|---|---|---|
+| SAKİT | 2.4 s | yalnız agent signal zərrələri; core oyunçunundur |
+| STANDART (defolt) | 1.1 s | signal və core; oyunçuya ≤4 xana yaxın core toxunulmaz |
+| SƏRT | 0.7 s | signal və core; toxunulmaz zona ≤2 xana |
+
+Fasilədə rəqiblər donur.
+
 Rolu olmayan sessiya adi görünüşdə qalır. Bütün rəqiblər ən qısa yolu axtarır, monolitlərdən qaçır və eyni mote-un dalınca ikisi getmir. Tool tarixçəsi oxunmadığı üçün rol oyun açıldıqdan sonrakı çağırışlarla yaranır.
 
 Onlar artıq **pickup uğrunda rəqabət edirlər**:

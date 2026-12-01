@@ -1,27 +1,52 @@
 /**
  * SLITHER — RIVAL BRAIN
  * ------------------------------------------------------------------
- * How an agent's rival snake looks and finds its way in this game. The
- * agent layer only names the role a session is playing (AgentLink.roleOf);
- * this file turns that name into snake traits. Pure grid logic: no DOM,
- * canvas or audio.
+ * How an agent's rival snake looks and finds its way in this game, and how
+ * hard it competes. The agent layer only names a session's role and level
+ * (AgentLink.roleOf / levelOf); this file turns them into snake traits.
+ * Pure grid logic: no DOM, canvas or audio.
  */
 (function () {
   'use strict';
 
   // A session with no role yet keeps the plain look and its own random pace.
-  const BASE = { width: 0.42, length: null, interval: null, vision: 12, reach: 0, helpers: 0, dash: false, scan: false };
-  const STYLES = {
-    scout:     { ...BASE, width: 0.30, length: 6,  interval: 0.14, vision: Infinity, scan: true },
-    builder:   { ...BASE, width: 0.49, length: 11, interval: 0.22, vision: 9 },
-    runner:    { ...BASE, width: 0.36, length: 6,  interval: 0.17, dash: true },
-    voyager:   { ...BASE, width: 0.39, length: 7,  interval: 0.17, vision: 10, reach: 2.6 },
-    conductor: { ...BASE, width: 0.43, length: 7,  interval: 0.18, vision: 9, helpers: 2 }
+  const BASE = {
+    width: 0.42, length: null, interval: null, vision: 12,
+    reach: 0, helpers: 0, dash: false, scan: 0, route: false
+  };
+  // Each role at level 1, 2 and 3. A higher level is longer and a little
+  // quicker, and its own skill grows: a scout draws its route and sees across
+  // the arena, a runner learns to dash, a voyager reaches further and a
+  // conductor brings more helpers.
+  const ROLES = {
+    scout:     l => ({ width: 0.30, length: 4 + l,     interval: 0.14, vision: l > 1 ? Infinity : 9, scan: 1.5 + l * 0.75, route: l > 1 }),
+    builder:   l => ({ width: 0.49, length: 3 + l * 4, interval: 0.22, vision: 9 }),
+    runner:    l => ({ width: 0.36, length: 4 + l,     interval: 0.17, dash: l > 1 }),
+    voyager:   l => ({ width: 0.39, length: 5 + l,     interval: 0.17, vision: 10, reach: 0.8 + l * 0.9 }),
+    conductor: l => ({ width: 0.43, length: 5 + l,     interval: 0.18, vision: 9, helpers: l })
+  };
+  const STYLES = {};
+  for (const [role, make] of Object.entries(ROLES)) {
+    STYLES[role] = [1, 2, 3].map(level => {
+      const style = { ...BASE, ...make(level) };
+      style.interval *= 1 - (level - 2) * 0.07;
+      return style;
+    });
+  }
+
+  // How hard rivals compete with the player.
+  //   cooldown   seconds between two meals
+  //   gap        core motes this close to the player's head are left alone
+  //   takesCore  whether rivals eat core motes during play at all
+  const RIVALRY = {
+    calm:     { cooldown: 2.4, gap: 4, takesCore: false },
+    standard: { cooldown: 1.1, gap: 4, takesCore: true },
+    fierce:   { cooldown: 0.7, gap: 2, takesCore: true }
   };
   const DIRS = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }];
   const ROOM_LIMIT = 60;
 
-  const styleFor = (role) => STYLES[role] || BASE;
+  const styleFor = (role, level = 1) => STYLES[role] ? STYLES[role][level - 1] : BASE;
 
   /**
    * Chooses one step.
@@ -111,5 +136,5 @@
     return [2, 3].every(i => path[i].x - path[i - 1].x === dx && path[i].y - path[i - 1].y === dy);
   }
 
-  window.RivalBrain = { styleFor, plan, isStraight };
+  window.RivalBrain = { styleFor, plan, isStraight, RIVALRY };
 })();
