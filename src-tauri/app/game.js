@@ -36,6 +36,10 @@ const I18N = {
     soundFull: "TAM",
     music: "Generativ Ambient",
     impact: "Təsir Effektləri",
+    rivalry: "Agent Rəqabəti",
+    rivalryCalm: "SAKİT",
+    rivalryStandard: "STANDART",
+    rivalryFierce: "SƏRT",
     paused: "FASİLƏ",
     gameOver: "SESSİYA BİTDİ",
     newRecord: "YENİ ŞƏXSİ REKORD",
@@ -71,7 +75,7 @@ const I18N = {
     entity_solar: {
       name: "Solar Singularity",
       sub: "Günəş Pulsarı • Nadir",
-      desc: "Məhdud vaxt mövcuddur. Mənimsənildikdə +{points} xal verir və kombo çarpanını sürətləndirir.",
+      desc: "Məhdud vaxt mövcuddur. Mənimsənildikdə +{points} xal verir; kombo çarpanını digər zərrələr kimi 1 pillə artırır.",
       stats: "+{points} Xal • {life}s Ömür • Nadir"
     },
     entity_flux: {
@@ -179,6 +183,10 @@ const I18N = {
     soundFull: "FULL",
     music: "Generative Ambient",
     impact: "Impact Feedback",
+    rivalry: "Agent Rivalry",
+    rivalryCalm: "CALM",
+    rivalryStandard: "STANDARD",
+    rivalryFierce: "FIERCE",
     paused: "PAUSED",
     gameOver: "SESSION CONCLUDED",
     newRecord: "NEW PERSONAL BEST",
@@ -214,7 +222,7 @@ const I18N = {
     entity_solar: {
       name: "Solar Singularity",
       sub: "Amber Pulsar • High-Yield",
-      desc: "Transient entity. Grants +{points} score and accelerates your active multiplier bar.",
+      desc: "Transient entity. Grants +{points} score and raises your multiplier by one step, like any other mote.",
       stats: "+{points} Score • {life}s Life • Rare"
     },
     entity_flux: {
@@ -538,7 +546,7 @@ class CyberSnakeGame {
     this.codexIndex = 0;
     this.achievementIndex = 0;
     this.settingsRowIndex = 0;
-    this.settingsKeys = ['sfx', 'music', 'impact', 'theme', 'lang', 'fullscreen'];
+    this.settingsKeys = ['sfx', 'music', 'impact', 'theme', 'lang', 'fullscreen', 'rivalry'];
     this.gameOverMenuIndex = 0;
     this.codexEntities = [
       { key: 'entity_core', type: 'core', tag: 'CORE' },
@@ -559,6 +567,7 @@ class CyberSnakeGame {
     this.lastAgentSignalAt = 0;
     // One rival ribbon per active agent session (attract mode + ghost overlay).
     this.agentRivals = [];
+    this.rivalry = 'standard';
     this.agentRivalPalette = ['#67e8f9', '#a3e635', '#f472b6', '#c084fc', '#f59e0b', '#34d399', '#fb7185', '#38bdf8'];
 
     this.init();
@@ -598,6 +607,9 @@ class CyberSnakeGame {
       const savedImpact = localStorage.getItem('slither_impact');
       if (savedImpact !== null) this.impactEnabled = savedImpact === '1';
 
+      const savedRivalry = localStorage.getItem('slither_rivalry');
+      if (savedRivalry && RivalBrain.RIVALRY[savedRivalry]) this.rivalry = savedRivalry;
+
       const savedTune = localStorage.getItem('slither_tune');
       if (savedTune) {
         const parsed = JSON.parse(savedTune);
@@ -616,6 +628,7 @@ class CyberSnakeGame {
       localStorage.setItem('slither_ach', JSON.stringify([...this.unlockedAchievements]));
       localStorage.setItem('slither_impact', this.impactEnabled ? '1' : '0');
       localStorage.setItem('slither_tune', JSON.stringify(this.tuning));
+      localStorage.setItem('slither_rivalry', this.rivalry);
     } catch (e) {}
   }
 
@@ -1279,6 +1292,9 @@ class CyberSnakeGame {
     // A completed tool call becomes a collectable signal mote in the arena.
     link.on('tool.result', (e) => {
       if (e.ok === false) {
+        // That agent's own ribbon stumbles for a moment.
+        const stumbling = this.agentRivals.find(r => r.id === e.session);
+        if (stumbling) stumbling.stagger = 1.2;
         // Failure = a cold warning pulse only. The player is never punished
         // for an agent's error — this stays entertainment, not extra work.
         // Batched: at most one pulse per 2 s, however noisy the agent is.
@@ -1510,6 +1526,8 @@ class CyberSnakeGame {
       headAngle: Math.atan2(dir.y, dir.x),
       age: 0,
       role: null,
+      level: link && link.levelOf ? link.levelOf(meta.id) : 1,
+      stagger: 0,
       width: RivalBrain.styleFor(null).width,
       path: null,
       target: null,
@@ -1522,7 +1540,8 @@ class CyberSnakeGame {
   }
 
   rivalInterval(r) {
-    const base = RivalBrain.styleFor(r.role).interval || r.interval;
+    const base = RivalBrain.styleFor(r.role, r.level).interval || r.interval;
+    if (r.stagger > 0) return base * 1.8;
     if (r.dash) return base * 0.38;
     return base * (r.charge > 0 ? 0.62 : 1);
   }
@@ -1538,17 +1557,34 @@ class CyberSnakeGame {
   // Rivals contest ordinary motes too — but never power-ups, and never
   // ones already under the player's nose. This stays competitive, not cruel.
   rivalMayHunt(f) {
-    if (f.type !== 'signal' && f.type !== 'core') return false;
+    if (!this.rivalMayEat(f)) return false;
     const head = this.snake && this.snake[0];
-    return !(head && f.type === 'core' && Math.abs(f.x - head.x) + Math.abs(f.y - head.y) <= 4);
+    const { gap } = RivalBrain.RIVALRY[this.rivalry];
+    return !(head && f.type === 'core' && Math.abs(f.x - head.x) + Math.abs(f.y - head.y) <= gap);
+  }
+
+  // Agent signals are always fair game. At the calm setting the player's core
+  // motes are off limits while a run is on.
+  rivalMayEat(f) {
+    if (f.type === 'signal') return true;
+    if (f.type !== 'core') return false;
+    return RivalBrain.RIVALRY[this.rivalry].takesCore || this.state !== 'PLAYING';
   }
 
   updateAgentRivals(dt) {
     const link = window.AgentLink;
     for (const r of this.agentRivals) {
       r.role = link && link.roleOf ? link.roleOf(r.id) : null;
-      const style = RivalBrain.styleFor(r.role);
-      if (!style.dash) r.dash = false;
+      const level = link && link.levelOf ? link.levelOf(r.id) : 1;
+      if (level > r.level) {
+        // One ring marks a level gained. No text or sound.
+        const at = this.rivalHead(r);
+        this.particles.spawnShockwave((at.x + 0.5) * this.cellSize, (at.y + 0.5) * this.cellSize, r.color, 40, 0.5);
+      }
+      r.level = level;
+      r.stagger = Math.max(0, r.stagger - dt);
+      const style = RivalBrain.styleFor(r.role, r.level);
+      if (!style.dash || r.stagger > 0) r.dash = false;
       r.age += dt;
       r.charge = Math.max(0, r.charge - dt * 1.6);
       r.eatCooldown = Math.max(0, r.eatCooldown - dt);
@@ -1574,7 +1610,7 @@ class CyberSnakeGame {
 
   stepAgentRival(r) {
     if (!r.snake.length) return;
-    const style = RivalBrain.styleFor(r.role);
+    const style = RivalBrain.styleFor(r.role, r.level);
     const canEat = r.eatCooldown <= 0 && !r.pull;
     // Two rivals never chase the same mote.
     const claimed = new Set(this.agentRivals.filter(o => o !== r).map(o => o.target));
@@ -1591,7 +1627,7 @@ class CyberSnakeGame {
     });
     r.path = move.path;
     r.target = move.target;
-    r.dash = style.dash && RivalBrain.isStraight(move.path);
+    r.dash = style.dash && r.stagger <= 0 && RivalBrain.isStraight(move.path);
     const oldLength = r.snake.length;
     r.prevSnake = r.snake.map(s => ({ x: s.x, y: s.y }));
     if (!move.next) return;
@@ -1600,7 +1636,7 @@ class CyberSnakeGame {
     r.snake.unshift(move.next);
 
     const eatIdx = canEat ? this.foods.findIndex(
-      f => (f.type === 'signal' || f.type === 'core') && f.x === move.next.x && f.y === move.next.y
+      f => this.rivalMayEat(f) && f.x === move.next.x && f.y === move.next.y
     ) : -1;
     if (eatIdx !== -1) this.rivalConsume(r, this.foods.splice(eatIdx, 1)[0]);
 
@@ -1621,7 +1657,7 @@ class CyberSnakeGame {
       this.lastRivalTextAt = nowMs;
       this.particles.spawnFloatingText(px, py - this.cellSize * 0.7, `${this.rivalLabel(r)} +1`, r.color, 10);
     }
-    r.eatCooldown = 1.1;
+    r.eatCooldown = RivalBrain.RIVALRY[this.rivalry].cooldown;
     r.swallow = 0;
     // Audible only during play and only when the player is actually there;
     // no sound behind their back, no noise on the attract screen.
@@ -1635,7 +1671,7 @@ class CyberSnakeGame {
   // mote leaves `foods`, so nothing else can take it before it arrives.
   updateRivalPull(r, style, dt) {
     if (!r.pull) {
-      if (!style.reach || r.eatCooldown > 0) return;
+      if (!style.reach || r.eatCooldown > 0 || r.stagger > 0) return;
       const head = r.snake[0];
       const i = this.foods.findIndex(f => this.rivalMayHunt(f) &&
         f.age >= (f.entryDuration || 0.45) && Math.hypot(f.x - head.x, f.y - head.y) <= style.reach);
@@ -1732,7 +1768,9 @@ class CyberSnakeGame {
       const swell = r.role === 'builder' && r.swallow < 1 ? r.swallow * (pts.length - 1) : null;
       this.drawRivalBody(ctx, pts, r.color, baseAlpha, playing, swell);
       const headRadius = cell * (r.width + 0.02);
-      this.drawRivalFace(ctx, hp, r.headAngle || 0, headRadius, r.color, baseAlpha, r.dash);
+      // A stumble after a failed call shows as a head wobble that dies down.
+      const wobble = this.reducedMotion ? 0 : Math.sin(r.age * 28) * 0.4 * Math.min(1, r.stagger);
+      this.drawRivalFace(ctx, hp, (r.headAngle || 0) + wobble, headRadius, r.color, baseAlpha, r.dash);
 
       if (lit) {
         ctx.save();
@@ -1749,7 +1787,7 @@ class CyberSnakeGame {
       ctx.globalAlpha = spotlight ? (lit ? 1 : 0.2) : (playing ? 0.5 : 0.85);
       ctx.fillStyle = r.color;
       ctx.fillText(
-        (r.sub ? '· ' : '') + this.rivalLabel(r),
+        (r.sub ? '· ' : '') + this.rivalLabel(r) + ' ' + '•'.repeat(r.level),
         hp.x,
         hp.y - cell * (lit ? 1.05 : Math.max(0.72, r.width + 0.3))
       );
@@ -1821,7 +1859,7 @@ class CyberSnakeGame {
 
   drawRivalRole(ctx, r, head, alpha) {
     const cell = this.cellSize;
-    const style = RivalBrain.styleFor(r.role);
+    const style = RivalBrain.styleFor(r.role, r.level);
     const centre = v => (v + 0.5) * cell;
     ctx.save();
     ctx.strokeStyle = r.color;
@@ -1829,7 +1867,7 @@ class CyberSnakeGame {
 
     // Scout: the planned route and a scanning ring.
     if (style.scan) {
-      if (r.path && r.path.length > 1) {
+      if (style.route && r.path && r.path.length > 1) {
         ctx.globalAlpha = alpha * 0.5;
         ctx.lineWidth = 1.5;
         ctx.setLineDash([2, cell * 0.28]);
@@ -1846,7 +1884,7 @@ class CyberSnakeGame {
         ctx.globalAlpha = alpha * (1 - k) * 0.6;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(head.x, head.y, cell * (0.6 + k * 3), 0, Math.PI * 2);
+        ctx.arc(head.x, head.y, cell * (0.6 + k * style.scan), 0, Math.PI * 2);
         ctx.stroke();
       }
     }
@@ -2704,8 +2742,9 @@ class CyberSnakeGame {
   update(dt) {
     this.particles.update(dt);
 
-    // Rival agent ribbons live in both attract mode and gameplay (non-colliding).
-    if (this.agentRivals && this.agentRivals.length) this.updateAgentRivals(dt);
+    // Rival agent ribbons live in both attract mode and gameplay (non-colliding),
+    // and hold still while the game is paused.
+    if (this.state !== 'PAUSED' && this.agentRivals.length) this.updateAgentRivals(dt);
 
     // Attract Mode: Living simulation while on the Main Menu
     if (this.state === 'START') {
@@ -4143,6 +4182,9 @@ class CyberSnakeGame {
     const n = this.settingsKeys.length;
     this.settingsRowIndex = (this.settingsRowIndex + delta + n) % n;
     this.updateSettingsUI();
+    // In a short window the list scrolls; the selected row must stay in view.
+    const row = document.querySelector('#settings-flat [data-setting-row].active');
+    if (row) row.scrollIntoView({ block: 'nearest' });
   }
 
   adjustSettingsValue(delta) {
@@ -4172,6 +4214,11 @@ class CyberSnakeGame {
       this.setLanguage(this.lang === 'az' ? 'en' : 'az');
     } else if (key === 'fullscreen') {
       this.toggleFullscreen();
+    } else if (key === 'rivalry') {
+      const levels = Object.keys(RivalBrain.RIVALRY);
+      const idx = levels.indexOf(this.rivalry);
+      this.rivalry = levels[(idx + delta + levels.length) % levels.length];
+      this.saveStorage();
     }
     this.updateSettingsUI();
   }
@@ -4190,6 +4237,9 @@ class CyberSnakeGame {
       this.adjustSettingsValue(1);
     } else if (action === 'cycle-lang') {
       this.settingsRowIndex = 4;
+      this.adjustSettingsValue(1);
+    } else if (action === 'cycle-rivalry') {
+      this.settingsRowIndex = this.settingsKeys.indexOf('rivalry');
       this.adjustSettingsValue(1);
     }
   }
@@ -4218,6 +4268,9 @@ class CyberSnakeGame {
         chip.textContent = THEMES[this.themeKey] ? THEMES[this.themeKey].name : this.themeKey;
       } else if (key === 'lang') {
         chip.textContent = this.lang.toUpperCase();
+      } else if (key === 'rivalry') {
+        const t = I18N[this.lang] || I18N.az;
+        chip.textContent = t[`rivalry${this.rivalry.charAt(0).toUpperCase()}${this.rivalry.slice(1)}`];
       }
     });
 

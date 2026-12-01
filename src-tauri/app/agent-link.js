@@ -54,6 +54,9 @@
   const ROLE_FIRST = 2;       // calls of one kind that give a first role
   const ROLE_SWITCH = 5;      // calls of one kind that replace the role
   const CONDUCT_MS = 20000;   // a delegation stays visible at least this long
+  // Successful tool calls a session needs for levels 2 and 3, counted while
+  // the app is open.
+  const LEVEL_AT = [10, 30];
 
   // Session identity palette: six hues chosen to stay distinct as 8px dots
   // on near-black. Red is reserved for faults, amber for the player.
@@ -222,7 +225,7 @@
     if (!s) {
       s = { id: key, name: key, project: '', status: '', sub: false, flashUntil: 0,
         startedAt: Date.now(), lastSeenAt: Date.now(), lastToolAt: 0, endedAt: 0, tools: 0, faults: 0,
-        role: null, recent: [], delegating: 0, conductUntil: 0 };
+        role: null, recent: [], delegating: 0, conductUntil: 0, wins: 0 };
       state.sessions.set(key, s);
     }
     if (meta) {
@@ -253,6 +256,11 @@
     const s = state.sessions.get(String(id || ''));
     if (!s) return null;
     return s.delegating > 0 || Date.now() < s.conductUntil ? 'conductor' : s.role;
+  }
+
+  function levelOf(id) {
+    const s = state.sessions.get(String(id || ''));
+    return 1 + LEVEL_AT.filter(n => s && s.wins >= n).length;
   }
 
   function pushHistory(entry) {
@@ -313,6 +321,7 @@
         s.lastSeenAt = s.lastToolAt = Date.now();
         s.tools++;
         if (!ok) s.faults++;
+        else s.wins++;
         if (ROLE_BY_TOOL[data.tool] === 'conductor' && s.delegating > 0) s.delegating--;
         state.lastEvent = data;
         state.toolTotal++;
@@ -752,6 +761,7 @@
     PHASE,
     colorFor,
     roleOf,
+    levelOf,
     shortName,
     get hoverId() { return state.hoverId; },
     setHover,
