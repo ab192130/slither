@@ -37,6 +37,11 @@ const I18N = {
     music: "Generativ Ambient",
     impact: "Təsir Effektləri",
     rivalry: "Agent Rəqabəti",
+    arenaShare: "Arena Payı",
+    shareYou: "SƏN",
+    shareMore: "+{n} agent",
+    shareLeft: "Arenadan çıxıb",
+    moteUnit: "mote",
     rivalryCalm: "SAKİT",
     rivalryStandard: "STANDART",
     rivalryFierce: "SƏRT",
@@ -184,6 +189,11 @@ const I18N = {
     music: "Generative Ambient",
     impact: "Impact Feedback",
     rivalry: "Agent Rivalry",
+    arenaShare: "Arena Share",
+    shareYou: "YOU",
+    shareMore: "+{n} agents",
+    shareLeft: "Left the arena",
+    moteUnit: "motes",
     rivalryCalm: "CALM",
     rivalryStandard: "STANDARD",
     rivalryFierce: "FIERCE",
@@ -568,6 +578,8 @@ class CyberSnakeGame {
     // One rival ribbon per active agent session (attract mode + ghost overlay).
     this.agentRivals = [];
     this.rivalry = 'standard';
+    // Motes each agent's rival took during the current run, by session id.
+    this.arenaTally = new Map();
     this.agentRivalPalette = ['#67e8f9', '#a3e635', '#f472b6', '#c084fc', '#f59e0b', '#34d399', '#fb7185', '#38bdf8'];
 
     this.init();
@@ -1205,6 +1217,8 @@ class CyberSnakeGame {
       this.showAchievementsModal(true);
     } else if (this.activeScreen === 'settings-modal') {
       this.updateSettingsUI();
+    } else if (this.activeScreen === 'game-over-modal') {
+      this.renderArenaShare();
     }
   }
 
@@ -1489,9 +1503,44 @@ class CyberSnakeGame {
           (head.y + 0.5) * this.cellSize,
           r.color
         );
+        this.showRivalFarewell(r);
       }
+      const entry = this.arenaTally.get(r.id);
+      if (entry) entry.left = true;
       this.agentRivals.splice(i, 1);
     }
+  }
+
+  // One quiet line at the spot, longer-lived than a pickup readout so it can
+  // be read at a glance. A rival that took nothing leaves without a word.
+  showRivalFarewell(r) {
+    // During a run it counts the same motes as the report; on the menu,
+    // everything the rival took since it arrived.
+    const run = this.state !== 'START' && this.arenaTally.get(r.id);
+    const motes = run ? run.motes : r.eaten;
+    if (!motes) return;
+    const head = r.snake[0];
+    const unit = I18N[this.lang].moteUnit;
+    // Kept clear of the side edges, where a centred line would be cut off.
+    const margin = this.cellSize * 3;
+    const tag = this.particles.spawnFloatingText(
+      Math.max(margin, Math.min(this.canvas.width - margin, (head.x + 0.5) * this.cellSize)),
+      (head.y - 0.2) * this.cellSize,
+      `${this.rivalLabel(r)} ${'•'.repeat(r.level)} · ${motes} ${unit}`,
+      r.color, 11
+    );
+    tag.life = tag.maxLife = 2.4;
+    tag.vy = -0.35;
+  }
+
+  tallyRival(r) {
+    let entry = this.arenaTally.get(r.id);
+    if (!entry) {
+      entry = { motes: 0 };
+      this.arenaTally.set(r.id, entry);
+    }
+    Object.assign(entry, { name: r.name, color: r.color, level: r.level, left: false });
+    return entry;
   }
 
   createAgentRival(meta, idx) {
@@ -1528,6 +1577,7 @@ class CyberSnakeGame {
       role: null,
       level: link && link.levelOf ? link.levelOf(meta.id) : 1,
       stagger: 0,
+      eaten: 0,
       width: RivalBrain.styleFor(null).width,
       path: null,
       target: null,
@@ -1582,6 +1632,7 @@ class CyberSnakeGame {
         this.particles.spawnShockwave((at.x + 0.5) * this.cellSize, (at.y + 0.5) * this.cellSize, r.color, 40, 0.5);
       }
       r.level = level;
+      if (this.state === 'PLAYING') this.tallyRival(r);
       r.stagger = Math.max(0, r.stagger - dt);
       const style = RivalBrain.styleFor(r.role, r.level);
       if (!style.dash || r.stagger > 0) r.dash = false;
@@ -1659,6 +1710,8 @@ class CyberSnakeGame {
     }
     r.eatCooldown = RivalBrain.RIVALRY[this.rivalry].cooldown;
     r.swallow = 0;
+    r.eaten++;
+    if (this.state === 'PLAYING') this.tallyRival(r).motes++;
     // Audible only during play and only when the player is actually there;
     // no sound behind their back, no noise on the attract screen.
     if (this.state === 'PLAYING' && !document.hidden && document.hasFocus()) {
@@ -2112,6 +2165,7 @@ class CyberSnakeGame {
     this.hazards = [];
     this.particles.reset();
     this.agentRivals.forEach(r => { r.path = r.target = r.pull = null; });
+    this.arenaTally.clear();
 
     // Materialization birth shockwave at center
     const cellPx = this.cellSize;
@@ -2641,7 +2695,57 @@ class CyberSnakeGame {
     const newRecordBadge = document.getElementById('new-record-badge');
     newRecordBadge.classList.toggle('hidden', !isNewHigh);
 
+    this.renderArenaShare();
     this.animateReportScore(this.score);
+  }
+
+  // How the run's motes were split between the player and the agents. The
+  // player always comes first: this is a share, not a ranking. Hidden when no
+  // rival took anything.
+  renderArenaShare() {
+    const box = document.getElementById('go-share');
+    if (!box) return;
+    const agents = [...this.arenaTally.values()].filter(a => a.motes > 0).sort((a, b) => b.motes - a.motes);
+    box.classList.toggle('hidden', !agents.length);
+    if (!agents.length) return;
+
+    const t = I18N[this.lang];
+    const parts = [{ name: t.shareYou, color: 'var(--primary)', motes: this.foodEatenCount, you: true },
+      ...agents.slice(0, 4)];
+    const rest = agents.slice(4);
+    if (rest.length) {
+      parts.push({
+        name: t.shareMore.replace('{n}', rest.length),
+        color: 'var(--text-tertiary)',
+        motes: rest.reduce((sum, a) => sum + a.motes, 0)
+      });
+    }
+
+    const el = (tag, className, text) => {
+      const node = document.createElement(tag);
+      node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    };
+    document.getElementById('go-share-bar').replaceChildren(...parts.filter(p => p.motes > 0).map(p => {
+      const segment = el('i', '');
+      segment.style.flexGrow = p.motes;
+      segment.style.background = p.color;
+      return segment;
+    }));
+    document.getElementById('go-share-list').replaceChildren(...parts.map(p => {
+      const item = el('li', p.you ? 'share-item is-you' : 'share-item');
+      item.style.setProperty('--sc', p.color);
+      item.append(el('span', 'share-name', p.name));
+      if (p.level) item.append(el('span', 'share-level', '•'.repeat(p.level)));
+      if (p.left) {
+        const done = el('span', 'share-left', '✓');
+        done.title = t.shareLeft;
+        item.append(done);
+      }
+      item.append(el('strong', '', p.motes));
+      return item;
+    }));
   }
 
   getSessionRank() {
