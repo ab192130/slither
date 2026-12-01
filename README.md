@@ -134,7 +134,7 @@ Aktiv server: **[http://localhost:8000/](http://localhost:8000/)**
 
 ## ◉ AGENT LINK — iş gedərkən oyun
 
-Konsept: Claude Code lokall agentləri işləyərkən boş vaxt əyləncəli dəyərləndirilir. Arenadakı hərəkət agentlərin real fəaliyyətindən qidalanır.
+Konsept: Claude Code lokal agentləri işləyərkən boş vaxt əyləncəli dəyərləndirilir. Arenadakı hərəkət agentlərin real fəaliyyətindən qidalanır.
 
 ### İşə salmaq
 ```powershell
@@ -171,10 +171,13 @@ NEURAL LINK artıq xam log deyil, **vəziyyət maşınıdır**. Transport status
 
 ### Sessiya reyestri (real adlar)
 
-Panel artıq yalnız "canlı hadisə" axını deyil, **davamlı sessiya reyestridir**. İki read-only mənbə birləşdirilir:
+Panel artıq yalnız "canlı hadisə" axını deyil, **davamlı sessiya reyestridir**. Üç lokal agentin read-only izləri birləşdirilir:
 
-- `~/.claude/projects/**/*.jsonl` — tool/token fəaliyyəti (hər sətir sessiyanı "aktiv" edir, təkcə tool çağırışı deyil);
-- `~/.claude/sessions/*.json` — Claude Code-un öz yazdığı **real sessiya adı** (`src-b0`, `shadcn-audit-5a`, `boriaui-e6` …), `status`, `cwd` və `updatedAt`.
+- **Claude Code:** `~/.claude/projects/**/*.jsonl` — tool/token fəaliyyəti (hər sətir sessiyanı "aktiv" edir, təkcə tool çağırışı deyil); `~/.claude/sessions/*.json` — agentin yazdığı **real sessiya adı** (`src-b0`, `shadcn-audit-5a`, `boriaui-e6` …), `status`, `cwd` və `updatedAt`.
+- **OpenCode:** canlı sessiyalar `~/.local/share/opencode/opencode.db` SQLite cədvəllərindən (`session_v2`, `session_message`) oxunur; köhnə sessiyalar isə `storage/session/**/*.json` (ad, proyekt, `time.updated`) + `part/**/*.json` (`type:"tool"`, `state.status`) + `message/**/*.json` (`tokens.output`) qovluğundan gəlir.
+- **Codex:** `~/.codex/sessions/**/*.jsonl` (`session_meta`, `function_call` / `function_call_output`, `token_count`, `task_complete`).
+
+Hər sessiya `c:` / `o:` / `x:` prefiksi ilə ayrılır: panel satırında **CL / OC / CX** nişanı, arena etiketində isə qısa provider kodu görünür. OpenCode və Codex-də bitmə `state.status` / `task_complete` hadisəsindən və ya 9 s fəaliyyətsizlikdən çıxarılır — əlavə reyestr faylı tələb olunmur.
 
 Nəticə: bağlanma anından etibarən **bütün açıq sessiyalar** görünür, hətta heç bir tool işlətməsə belə:
 
@@ -238,12 +241,14 @@ Onlar artıq **pickup uğrunda rəqabət edirlər**:
 **Nəticələr:** iki yerdə görünür, heç biri oyunu kəsmir.
 
 - Rəqib arenadan çıxanda (iş bitəndə və ya sessiya bağlananda) dağıldığı yerdə qısa etiket qalır: `ad •• · 7 mote`. Heç nə yeməyibsə, səssiz gedir.
-- `Session Report`-da **Arena Payı**: həmin oyunda toplanan mote-ların sənin və agentlərin arasında bölgüsü. Sən həmişə birincisən (bu reytinq deyil), ən çox yeyən 4 agent göstərilir, qalanı bir sətirdə cəmlənir. `✓` arenadan çıxmış sessiyadır. Heç bir rəqib mote götürməyibsə, bölmə gizlənir.
+- `Session Report`-da **Arena Payı**: həmin oyunda toplanan mote-ların sənin və agentlərin arasında bölgüsü. Sən həmişə birincisən (bu reytinq deyil), ən çox yeyən 4 agent göstərilir, qalanı bir sətirdə cəmlənir. `✓` arenadan çıxmış sessiyadır, `OC` / `CX` nişanı isə agentin mənşəyini bildirir (Claude nişansız qalır). Heç bir rəqib mote götürməyibsə, bölmə gizlənir.
 
 Panel flash-ı aradan qaldırılıb: siyahı və hadisə lentinin HTML-i yalnız **dəyişəndə** DOM-a yazılır; giriş animasiyası çıxarılıb, yalnız faza nəbzi qalır.
 
 ### Məxfilik
-`bridge.js` yalnız **metadata** oxuyur və ötürür: tool adı, uğur bayrağı, token sayğacları, sessiyanın qısa ID-si. Prompt mətnləri, kod, fayl yolları, tool input/output **heç vaxt** şəbəkəyə çıxmır. Server yalnız `127.0.0.1`-ə bağlanır və `~/.claude/projects/**/*.jsonl` fayllarını read-only oxuyur. Heç bir qlobal Claude hook / settings dəyişikliyi tələb olunmur.
+`bridge.js` yalnız **metadata** oxuyur və ötürür: tool adı, uğur bayrağı, token sayğacları, sessiyanın qısa ID-si, provider və proyekt etiketi (yolun son iki hissəsi). Prompt mətnləri, kod, tam fayl yolları, tool input/output **heç vaxt** şəbəkəyə çıxmır. Server yalnız `127.0.0.1`-ə bağlanır; bütün mənbələr read-only oxunur. Heç bir qlobal hook / settings dəyişikliyi tələb olunmur.
+
+Mənbə qovluqlarını dəyişdirmək üçün mühit dəyişənləri: `CLAUDE_PROJECTS_DIR`, `CLAUDE_SESSIONS_DIR`, `OPENCODE_STORAGE_DIR`, `OPENCODE_DB_PATH`, `CODEX_SESSIONS_DIR`.
 
 ---
 
@@ -251,7 +256,7 @@ Panel flash-ı aradan qaldırılıb: siyahı və hadisə lentinin HTML-i yalnız
 
 **Oyun: bəli. Agent Link: indiki qaydada xeyr.**
 
-Səbəb: `bridge.js` sənin kompüterində uzunömürlü Node prosesi olaraq `~/.claude/projects` qovluğunu oxuyur. Vercel serverless funksiyalarında nə sənin ev qovluğun, nə davamlı proses, nə də SSE üçün açıq saxlanılan bağlantı var. Statik fayllar Vercel-ə problemsiz qurulur, lakin brauzer `127.0.0.1:8787`-ə qoşula bilmədiyi üçün panel `OFFLINE` qalır və oyun klassik rejimdə işləyir (heç nə sınmır).
+Səbəb: `bridge.js` sənin kompüterində uzunömürlü Node prosesi olaraq `~/.claude`, `~/.local/share/opencode` və `~/.codex` qovluqlarını oxuyur. Vercel serverless funksiyalarında nə sənin ev qovluğun, nə davamlı proses, nə də SSE üçün açıq saxlanılan bağlantı var. Statik fayllar Vercel-ə problemsiz qurulur, lakin brauzer `127.0.0.1:8787`-ə qoşula bilmədiyi üçün panel `OFFLINE` qalır və oyun klassik rejimdə işləyir (heç nə sınmır).
 
 ### İşlətmək üçün seçimlər
 
@@ -260,7 +265,7 @@ Səbəb: `bridge.js` sənin kompüterində uzunömürlü Node prosesi olaraq `~/
    `https://<sayt>.vercel.app/?agentBridge=https://<tunnel>/events`
    Burada `<tunnel>` evdəki 8787 portuna açılan **TLS tüneli** olmalıdır (Cloudflare Tunnel / ngrok / Caddy + Let's Encrypt). Birbaşa `http://127.0.0.1:8787` HTTPS səhifəsindən **mixed-content** səbəbiylə bloklana bilər — etibarlı deyil.
 3. **Bridge-i VPS-də işlətmək:** Yalnız transkriptlər oradadırsa məna daşıyır; əks halda ev maşını tələb olunur.
-4. **Hook əsaslı alternativ:** Claude Code hookları lokall eventləri Vercel API route-a POST edə bilər, amma bu qlobal `settings.json` dəyişikliyi tələb edir (bu prototip qəsdən read-only qalıb).
+4. **Hook əsaslı alternativ:** Agent hookları lokal eventləri Vercel API route-a POST edə bilər, amma bu qlobal `settings.json` dəyişikliyi tələb edir (bu prototip qəsdən read-only qalıb).
 
 Ünvan həmçinin `localStorage.slither_agent_url` ilə də təyin edilə bilər; dəyişdikdən sonra səhifəni yeniləyin.
 
@@ -286,7 +291,7 @@ cargo test --release     # metadata-only + cold-start testləri
 Release exe ~9.2 MB, native WebView2 render. Screenshot: `tauri-shot.png`; lifecycle fazaları: `ux-work.png` (İŞLƏYİR) və `ux-done2.png` (BİTDİ). Panel statusu `DESKTOP`.
 
 ### Necə işləyir
-- `src-tauri/src/main.rs` — `bridge.js`-in Rust portu: `~/.claude/projects/**/*.jsonl` read-only, 400 ms poll, 9 s sessiya idle, 5 s token window.
+- `src-tauri/src/main.rs` — `bridge.js`-in Rust portu: Claude/OpenCode/Codex mənbələri read-only, 400 ms poll, 9 s sessiya idle, 5 s token window.
 - `agent-link.js` Tauri mühitini avtomatik tanıyır və SSE əvəzinə `invoke('agent_snapshot')` ilə 500 ms-də sorğu atır. Hadisə axını və oyun inteqrasiyası dəyişməz.
 
 ### Electrobun arxivi

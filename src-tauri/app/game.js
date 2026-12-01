@@ -105,7 +105,7 @@ const I18N = {
     entity_signal: {
       name: "Agent Signal",
       sub: "Canlı Tool Nəticəsi • Telemetriya",
-      desc: "Lokal Claude Code agentinin tamamladığı əməliyyatdan doğan zərrə. Rəngi tool növünü bildirir: Read mavi, Edit/Write yaşıl, Bash narıncı, Grep/Glob bənövşəyi, MCP açıq sian. Mənimsənildikdə +{points} xal və turbo enerjisi verir. Hər rəqib ilan bir aktiv agent sessiyasını təmsil edir.",
+      desc: "Lokal agentin (Claude / OpenCode / Codex) tamamladığı əməliyyatdan doğan zərrə. Rəngi tool növünü bildirir: Read mavi, Edit/Write yaşıl, Bash narıncı, Grep/Glob bənövşəyi, MCP açıq sian. Mənimsənildikdə +{points} xal və turbo enerjisi verir. Hər rəqib ilan bir aktiv agent sessiyasını təmsil edir.",
       stats: "+{points} Xal • +{turbo} Turbo • {life}s Ömür"
     },
     entity_hazard: {
@@ -258,7 +258,7 @@ const I18N = {
     entity_signal: {
       name: "Agent Signal",
       sub: "Live Tool Result • Telemetry",
-      desc: "A mote born from a completed operation of a local Claude Code agent. Its colour encodes the tool: Read blue, Edit/Write green, Bash amber, Grep/Glob violet, MCP cyan. Collecting it grants +{points} points and turbo energy. Each rival snake represents one active agent session.",
+      desc: "A mote born from a completed operation of a local agent (Claude / OpenCode / Codex). Its colour encodes the tool: Read blue, Edit/Write green, Bash amber, Grep/Glob violet, MCP cyan. Collecting it grants +{points} points and turbo energy. Each rival snake represents one active agent session.",
       stats: "+{points} Points • +{turbo} Turbo • {life}s Lifetime"
     },
     entity_hazard: {
@@ -588,7 +588,7 @@ class CyberSnakeGame {
     this.aiAccumulated = 0;
     this.aiStepInterval = 0.13;
 
-    // Claude Code agent link (optional local telemetry)
+    // Local agent link (optional metadata telemetry)
     this.agentLinkBound = false;
     this.lastAgentSignalAt = 0;
     // One rival ribbon per active agent session (attract mode + ghost overlay).
@@ -1353,7 +1353,7 @@ class CyberSnakeGame {
     link.on('session.start', (e) => this.playAgentBeat('start', e));
     link.on('session.end', (e) => this.playAgentBeat('end', e));
 
-    // Each live Claude session becomes a rival ribbon in the arena.
+    // Each live local agent session becomes a rival ribbon in the arena.
     link.on('agents.snapshot', (e) => {
       this.syncAgentRivals(e.agents || []);
     });
@@ -1482,7 +1482,7 @@ class CyberSnakeGame {
     }
   }
 
-  // --- RIVAL AGENT RIBBONS (one per open Claude session) ---
+  // --- RIVAL AGENT RIBBONS (one per open local agent session) ---
 
   syncAgentRivals(list) {
     const seen = new Set();
@@ -1501,6 +1501,7 @@ class CyberSnakeGame {
       }
       rival.goneSince = 0;
       rival.sub = !!a.sub;
+      if (a.source) rival.source = a.source;
       if (a.name) rival.name = a.name;
     });
 
@@ -1559,7 +1560,7 @@ class CyberSnakeGame {
       entry = { motes: 0 };
       this.arenaTally.set(r.id, entry);
     }
-    Object.assign(entry, { name: r.name, color: r.color, level: r.level, left: false });
+    Object.assign(entry, { name: r.name, color: r.color, level: r.level, source: r.source || 'claude', left: false });
     return entry;
   }
 
@@ -1582,6 +1583,7 @@ class CyberSnakeGame {
     return {
       id: meta.id,
       name: meta.name || meta.id,
+      source: meta.source || 'claude',
       sub: !!meta.sub,
       goneSince: 0,
       color,
@@ -2004,7 +2006,12 @@ class CyberSnakeGame {
   rivalLabel(r) {
     const link = window.AgentLink;
     const name = r.name || r.id;
-    return link && link.shortName ? link.shortName(name) : String(name).slice(0, 8);
+    const short = link && link.shortName ? link.shortName(name) : String(name).slice(0, 8);
+    // Claude was the first provider; its ribbons stay unbadged. The others
+    // carry a two-letter origin so a Codex run reads differently at a glance.
+    const provider = (r.source || 'claude') === 'claude' ? '' :
+      ((link && link.PROVIDERS && link.PROVIDERS[r.source] && link.PROVIDERS[r.source].short) || '');
+    return provider ? `${provider} ${short}` : short;
   }
 
   // --- ATTRACT MODE: LIVING AUTONOMOUS AI SLITHER ---
@@ -2624,7 +2631,7 @@ class CyberSnakeGame {
         break;
 
       case 'signal':
-        // Live Claude Code tool result — reward + a small turbo top-up.
+        // Live local-agent tool result — reward + a small turbo top-up.
         label = `+${basePts * this.combo} ${food.tool || 'AGENT'}`;
         particleColor = food.color || '#67e8f9';
         this.applyImpact('core', pxX, pxY, this.dir);
@@ -2785,6 +2792,13 @@ class CyberSnakeGame {
       const item = el('li', p.you ? 'share-item is-you' : 'share-item');
       item.style.setProperty('--sc', p.color);
       item.append(el('span', 'share-name', p.name));
+      if (p.source && p.source !== 'claude') {
+        const providers = window.AgentLink && window.AgentLink.PROVIDERS;
+        const prov = providers && providers[p.source];
+        const badge = el('span', 'share-src', prov ? prov.short : p.source.slice(0, 2).toUpperCase());
+        badge.title = prov ? prov.label : p.source;
+        item.append(badge);
+      }
       if (p.level) item.append(el('span', 'share-level', '•'.repeat(p.level)));
       if (p.left) {
         const done = el('span', 'share-left', '✓');
@@ -3606,7 +3620,7 @@ class CyberSnakeGame {
         ctx.fill();
 
       } else if (f.type === 'signal') {
-        // === AGENT SIGNAL (live tool result from a local Claude agent) ===
+        // === AGENT SIGNAL (live tool result from a local agent) ===
         const sigColor = f.color || '#67e8f9';
         const sigPulse = 1 + Math.sin(now * 7 + f.x) * 0.12;
         ctx.scale(sigPulse, sigPulse);

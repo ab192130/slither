@@ -1991,8 +1991,15 @@ input:checked + .slider:before {
 }
 
 .share-level,
-.share-left {
+.share-left,
+.share-src {
   color: var(--text-tertiary);
+}
+
+.share-src {
+  font-size: 0.85em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
 .share-item strong {
@@ -2462,7 +2469,7 @@ input:checked + .slider:before {
 .af-row {
   position: relative;
   display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) auto;
+  grid-template-columns: 10px auto minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 9px;
   padding: 6px var(--sb-pad) 6px calc(var(--sb-pad) - 2px);
@@ -2494,6 +2501,16 @@ input:checked + .slider:before {
   transform: translateY(-1px) rotate(45deg);
 }
 
+/* Provider badge: CL / OC / CX, quiet enough to read as metadata. */
+.af-src {
+  font-size: var(--sb-fs-meta);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--sb-t3);
+  opacity: 0.75;
+}
+.af-row.is-active .af-src { color: var(--sc); opacity: 1; }
+
 .af-name {
   min-width: 0;
   overflow: hidden;
@@ -2512,7 +2529,7 @@ input:checked + .slider:before {
 }
 .af-project {
   display: none;
-  grid-column: 2 / 4;
+  grid-column: 2 / 5;
   min-width: 0;
   margin-top: 1px;
   overflow: hidden;

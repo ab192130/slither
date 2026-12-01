@@ -2,8 +2,9 @@
  * SLITHER — AGENT LINK (browser / Tauri / Electrobun client)
  * ------------------------------------------------------------------
  * Reads a persistent session registry, not just a live event stream:
- * every Claude session stays visible as working / waiting / done,
- * with its real name and project. METADATA ONLY — no prompts or code.
+ * every local agent session (Claude, OpenCode or Codex) stays visible as
+ * working / waiting / done, with its real name and project.
+ * METADATA ONLY — no prompts or code.
  *
  * Sidebar layout (top → bottom):
  *   header        NEURAL LINK + connection dot
@@ -38,7 +39,15 @@
     Read: '#38bdf8', Write: '#a3e635', Edit: '#a3e635', MultiEdit: '#a3e635',
     Bash: '#f59e0b', PowerShell: '#f59e0b', Grep: '#c084fc', Glob: '#c084fc', WebFetch: '#22d3ee',
     WebSearch: '#22d3ee', Task: '#f472b6', Agent: '#f472b6', Skill: '#e879f9',
-    TodoWrite: '#94a3b8', MCP: '#67e8f9', tool: '#e4e4e7'
+    TodoWrite: '#94a3b8', MCP: '#67e8f9', tool: '#e4e4e7',
+    // Lowercase (OpenCode) and snake_case (Codex) aliases, in case a bridge
+    // older than this client sends a raw tool name.
+    read: '#38bdf8', read_file: '#38bdf8', view_image: '#38bdf8',
+    write: '#a3e635', edit: '#a3e635', apply_patch: '#a3e635',
+    bash: '#f59e0b', shell: '#f59e0b', shell_command: '#f59e0b',
+    exec_command: '#f59e0b', write_stdin: '#f59e0b',
+    grep: '#c084fc', glob: '#c084fc', list: '#c084fc',
+    webfetch: '#22d3ee', websearch: '#22d3ee', agent: '#f472b6', task: '#f472b6'
   };
 
   // What a session is doing, read from the tools it calls. Roles are
@@ -48,7 +57,11 @@
     Edit: 'builder', Write: 'builder', MultiEdit: 'builder', NotebookEdit: 'builder',
     Bash: 'runner', PowerShell: 'runner', BashOutput: 'runner', KillShell: 'runner',
     WebFetch: 'voyager', WebSearch: 'voyager',
-    Agent: 'conductor', Task: 'conductor'
+    Agent: 'conductor', Task: 'conductor',
+    read: 'scout', read_file: 'scout', grep: 'scout', glob: 'scout', list: 'scout',
+    write: 'builder', edit: 'builder', apply_patch: 'builder',
+    bash: 'runner', shell: 'runner', shell_command: 'runner', exec_command: 'runner', write_stdin: 'runner',
+    webfetch: 'voyager', websearch: 'voyager', agent: 'conductor', task: 'conductor'
   };
   const ROLE_WINDOW = 8;      // recent tool calls that count
   const ROLE_FIRST = 2;       // calls of one kind that give a first role
@@ -57,6 +70,18 @@
   // Successful tool calls a session needs for levels 2 and 3, counted while
   // the app is open.
   const LEVEL_AT = [10, 30];
+
+  // Provider labels are proper nouns: no translation needed. The short form
+  // is a compact badge in the registry row and on the arena ribbon.
+  const PROVIDERS = {
+    claude: { label: 'Claude Code', short: 'CL' },
+    opencode: { label: 'OpenCode', short: 'OC' },
+    codex: { label: 'Codex', short: 'CX' }
+  };
+  function providerOf(id) {
+    const s = state.sessions.get(String(id || ''));
+    return (s && s.source) || 'claude';
+  }
 
   // Session identity palette: six hues chosen to stay distinct as 8px dots
   // on near-black. Red is reserved for faults, amber for the player.
@@ -112,8 +137,8 @@
       groupWork: 'İŞLƏYİR', groupIdle: 'GÖZLƏYİR', groupDone: 'BİTDİ',
       work: 'işləyir', idle: 'gözləyir', done: 'bitdi',
       offline: 'Bridge bağlı deyil', retry: 'Yenidən qoş',
-      none: 'Hələ Claude sessiyası yoxdur',
-      noneHint: 'Claude Code-da sessiya açanda burada görünəcək.',
+      none: 'Hələ agent sessiyası yoxdur',
+      noneHint: 'Claude, OpenCode və ya Codex-də sessiya açanda burada görünəcək.',
       recent: 'SON HADİSƏLƏR', logEmpty: 'Hadisə yoxdur',
       started: 'başladı', ended: 'bitdi',
       tools: 'alət', faults: 'xəta',
@@ -124,8 +149,8 @@
       groupWork: 'WORKING', groupIdle: 'WAITING', groupDone: 'DONE',
       work: 'working', idle: 'waiting', done: 'done',
       offline: 'Bridge offline', retry: 'Reconnect',
-      none: 'No Claude sessions yet',
-      noneHint: 'Open a session in Claude Code and it shows up here.',
+      none: 'No agent sessions yet',
+      noneHint: 'Open a session in Claude, OpenCode or Codex and it shows up here.',
       recent: 'RECENT', logEmpty: 'No events yet',
       started: 'started', ended: 'finished',
       tools: 'tools', faults: 'faults',
@@ -223,7 +248,7 @@
     const key = String(id || 'unknown');
     let s = state.sessions.get(key);
     if (!s) {
-      s = { id: key, name: key, project: '', status: '', sub: false, flashUntil: 0,
+      s = { id: key, name: key, project: '', source: 'claude', status: '', sub: false, flashUntil: 0,
         startedAt: Date.now(), lastSeenAt: Date.now(), lastToolAt: 0, endedAt: 0, tools: 0, faults: 0,
         role: null, recent: [], delegating: 0, conductUntil: 0, wins: 0 };
       state.sessions.set(key, s);
@@ -231,6 +256,7 @@
     if (meta) {
       if (meta.name) s.name = meta.name;
       if (meta.project) s.project = meta.project;
+      if (meta.source) s.source = meta.source;
       if (typeof meta.sub === 'boolean') s.sub = meta.sub;
     }
     return s;
@@ -418,7 +444,7 @@
       panel = document.createElement('section');
       panel.id = 'agent-feed';
       panel.className = 'agent-feed';
-      panel.setAttribute('aria-label', 'Claude Code session registry');
+      panel.setAttribute('aria-label', 'Local agent session registry');
       panel.innerHTML = `
         <header class="af-head">
           <span class="af-title">NEURAL LINK</span>
@@ -534,12 +560,14 @@
       el.className = 'af-row';
       el.dataset.sid = s.id;
       el.innerHTML = '<span class="af-glyph" aria-hidden="true"></span>' +
+        '<span class="af-src" aria-hidden="true"></span>' +
         '<span class="af-name"></span><span class="af-age"></span>' +
         '<span class="af-project"></span><span class="af-meter" aria-hidden="true"></span>';
-      el._name = el.children[1];
-      el._age = el.children[2];
-      el._project = el.children[3];
-      el._meter = el.children[4];
+      el._src = el.querySelector('.af-src');
+      el._name = el.querySelector('.af-name');
+      el._age = el.querySelector('.af-age');
+      el._project = el.querySelector('.af-project');
+      el._meter = el.querySelector('.af-meter');
       rowEls.set(s.id, el);
     }
     return el;
@@ -557,6 +585,8 @@
     const color = colorFor(s.id);
     if (el._color !== color) { el.style.setProperty('--sc', color); el._color = color; }
 
+    const provider = PROVIDERS[s.source] || PROVIDERS.claude;
+    setText(el._src, provider.short);
     setText(el._name, (s.sub ? '· ' : '') + s.name);
     setText(el._project, s.project || '');
     setText(el._age, s.status === 'done' ? age(now - s.endedAt) : age(now - s.lastSeenAt));
@@ -567,7 +597,7 @@
     const e = energy.toFixed(2);
     if (el._e !== e) { el._meter.style.transform = `scaleX(${e})`; el._e = e; }
 
-    const title = `${s.name}${s.project ? '\n' + s.project : ''}\n${s.tools} ${t.tools} · ${s.faults} ${t.faults}`;
+    const title = `${provider.label} · ${s.name}${s.project ? '\n' + s.project : ''}\n${s.tools} ${t.tools} · ${s.faults} ${t.faults}`;
     if (el.title !== title) el.title = title;
   }
 
@@ -760,8 +790,10 @@
     toggle,
     state,
     TOOL_COLORS,
+    PROVIDERS,
     PHASE,
     colorFor,
+    providerOf,
     roleOf,
     levelOf,
     shortName,
