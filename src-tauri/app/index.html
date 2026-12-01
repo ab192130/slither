@@ -162,6 +162,8 @@
             </div>
           </div>
 
+          <div class="title-controls-hint" data-i18n="howToPlay">[WASD] və ya [Oxlar] hərəkət. [Space] və ya istiqaməti iki dəfə basıb tutaraq Turbo.</div>
+
           <!-- Bottom Footer Bar: Ticker & Press Space Prompt -->
           <div class="title-footer-bar">
             <div class="footer-nav-hint">
@@ -384,7 +386,7 @@
               <h2 class="screen-title" data-i18n="settings">TƏNZİMLƏMƏLƏR</h2>
             </div>
             <div class="screen-status">
-              <span id="settings-selection-label">01 / 05</span>
+              <span id="settings-selection-label">01 / 08</span>
             </div>
           </div>
 
@@ -444,6 +446,15 @@
                 <span class="settings-row-label" data-i18n="fullscreen">TAM EKRAN</span>
                 <span class="settings-row-control">
                   <button id="settings-fullscreen" class="btn-secondary">[ F ]</button>
+                </span>
+              </div>
+
+              <div class="settings-row" data-setting-row data-setting-key="arrowBoost">
+                <span class="settings-row-label" data-i18n="arrowBoost">Ox ilə Turbo</span>
+                <span class="settings-row-control">
+                  <span class="value-arrow">◀</span>
+                  <span class="value-chip value-clickable" id="settings-arrowBoost-val" data-action="cycle-arrow-boost">ON</span>
+                  <span class="value-arrow">▶</span>
                 </span>
               </div>
 
@@ -510,6 +521,7 @@
       <div class="tune-row"><label>Flash</label><input id="tune-flash" type="range" min="0" max="1.5" step="0.05" value="1"><span id="val-flash">1.00</span></div>
       <div class="tune-row"><label>Boost FX</label><input id="tune-boost" type="range" min="0" max="1.8" step="0.05" value="0.7"><span id="val-boost">0.70</span></div>
       <div class="tune-row"><label>Boost SFX</label><input id="tune-boostAudio" type="range" min="0" max="1.8" step="0.05" value="0.6"><span id="val-boostAudio">0.60</span></div>
+      <div class="tune-row"><label>Tap Win</label><input id="tune-arrowBoostWindow" type="range" min="0.12" max="0.6" step="0.01" value="0.28"><span id="val-arrowBoostWindow">0.28</span></div>
     </div>
     <div class="tune-foot">
       <span>[T] BAĞLA</span>

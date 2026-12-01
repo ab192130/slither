@@ -36,6 +36,7 @@ const I18N = {
     soundFull: "TAM",
     music: "Generativ Ambient",
     impact: "Təsir Effektləri",
+    arrowBoost: "Ox ilə Turbo",
     rivalry: "Agent Rəqabəti",
     arenaShare: "Arena Payı",
     shareYou: "SƏN",
@@ -51,7 +52,7 @@ const I18N = {
     foodEaten: "Toplanan Mote",
     maxCombo: "Maksimal Çarpan",
     survivalTime: "Müddət",
-    howToPlay: "[WASD] və ya [Oxlar] hərəkət. [Space] Turbo. [P] Fasilə.",
+    howToPlay: "[WASD] və ya [Oxlar] hərəkət. [Space] və ya istiqaməti iki dəfə basıb tutaraq Turbo. [P] Fasilə.",
     touchTip: "Sürüşdürün və ya toxunma düymələrindən istifadə edin.",
     achUnlocked: "Nailiyyət Əldə Edildi",
     powerupSpeed: "SÜRƏT DALĞASI",
@@ -188,6 +189,7 @@ const I18N = {
     soundFull: "FULL",
     music: "Generative Ambient",
     impact: "Impact Feedback",
+    arrowBoost: "Arrow Turbo",
     rivalry: "Agent Rivalry",
     arenaShare: "Arena Share",
     shareYou: "YOU",
@@ -203,7 +205,7 @@ const I18N = {
     foodEaten: "Motes Absorbed",
     maxCombo: "Peak Multiplier",
     survivalTime: "Duration",
-    howToPlay: "[WASD / Arrows] to steer. [Space] Turbo. [P] Pause.",
+    howToPlay: "[WASD / Arrows] to steer. [Space] or double-tap a direction and hold for Turbo. [P] Pause.",
     touchTip: "Swipe or use subtle touch controls.",
     achUnlocked: "Milestone Reached",
     powerupSpeed: "VELOCITY SURGE",
@@ -378,10 +380,20 @@ const THEMES = {
 const TUNING_DEFAULTS = {
   trauma: 1, decay: 1, impulse: 1, zoom: 1,
   hitStop: 1, slowMo: 1, post: 1, flash: 1,
-  boost: 0.7, boostAudio: 0.6
+  boost: 0.7, boostAudio: 0.6, arrowBoostWindow: 0.28
 };
 const FX_SCALE = 0.5; // post-FX buffers run at half resolution for high-DPI performance
 const BOOST_THRESHOLD = 10; // turbo engages above this; mirrored by .boost-tick at 10% in CSS
+
+// Keyboard turbo alternate: a second press of the current direction.
+// A retap must use the same physical key; W then ArrowUp is just a steering change.
+const TAP_DIRS = {
+  KeyW: [0, -1], ArrowUp: [0, -1],
+  KeyS: [0, 1], ArrowDown: [0, 1],
+  KeyA: [-1, 0], ArrowLeft: [-1, 0],
+  KeyD: [1, 0], ArrowRight: [1, 0]
+};
+
 const COMBO_RING_CIRCUMFERENCE = 2 * Math.PI * 18;
 
 // Single source of truth for what each pickup does. Read by gameplay
@@ -512,6 +524,9 @@ class CyberSnakeGame {
     this.boostUsesCount = 0;
     this.boost = new BoostSystem(this);
     this.lastInterval = 0;
+    // Space, touch and double-tapped arrows share one hold-to-boost system.
+    // Owning the hold stops one input from cutting a boost started by another.
+    this.boostHoldOwner = null;
 
     // Active powerups
     this.activePowerups = { speed: 0, freeze: 0, magnet: 0, ghost: 0 };
@@ -519,6 +534,7 @@ class CyberSnakeGame {
 
     // Impact / game-feel state
     this.impactEnabled = true;
+    this.arrowBoostEnabled = true; // alternate turbo input; toggleable in Preferences
     this.reducedMotion = false;
     this.hitStop = 0;
     this.slowMo = 0;
@@ -556,7 +572,7 @@ class CyberSnakeGame {
     this.codexIndex = 0;
     this.achievementIndex = 0;
     this.settingsRowIndex = 0;
-    this.settingsKeys = ['sfx', 'music', 'impact', 'theme', 'lang', 'fullscreen', 'rivalry'];
+    this.settingsKeys = ['sfx', 'music', 'impact', 'theme', 'lang', 'fullscreen', 'arrowBoost', 'rivalry'];
     this.gameOverMenuIndex = 0;
     this.codexEntities = [
       { key: 'entity_core', type: 'core', tag: 'CORE' },
@@ -619,6 +635,9 @@ class CyberSnakeGame {
       const savedImpact = localStorage.getItem('slither_impact');
       if (savedImpact !== null) this.impactEnabled = savedImpact === '1';
 
+      const savedArrowBoost = localStorage.getItem('slither_arrow_boost');
+      if (savedArrowBoost !== null) this.arrowBoostEnabled = savedArrowBoost === '1';
+
       const savedRivalry = localStorage.getItem('slither_rivalry');
       if (savedRivalry && RivalBrain.RIVALRY[savedRivalry]) this.rivalry = savedRivalry;
 
@@ -639,6 +658,7 @@ class CyberSnakeGame {
       localStorage.setItem('slither_lang', this.lang);
       localStorage.setItem('slither_ach', JSON.stringify([...this.unlockedAchievements]));
       localStorage.setItem('slither_impact', this.impactEnabled ? '1' : '0');
+      localStorage.setItem('slither_arrow_boost', this.arrowBoostEnabled ? '1' : '0');
       localStorage.setItem('slither_tune', JSON.stringify(this.tuning));
       localStorage.setItem('slither_rivalry', this.rivalry);
     } catch (e) {}
@@ -2120,6 +2140,7 @@ class CyberSnakeGame {
     this.boostEnergy = this.maxBoostEnergy;
     this.boostUsesCount = 0;
     this.boost.reset();
+    this.boostHoldOwner = null;
     this.lastInterval = 0;
     this.elapsedGameTime = 0;
     this.startTime = performance.now();
@@ -2365,10 +2386,36 @@ class CyberSnakeGame {
     else this.boost.release();
   }
 
+  // A hold belongs to exactly one input source. A Space keyup, for example,
+  // must not stop a boost that an arrow double-tap is still sustaining.
+  setTurboSource(source, active) {
+    if (active) {
+      if (this.boostHoldOwner === source) return;
+      // Space stays primary and may take over; other inputs must not cut a
+      // hold that someone else already owns.
+      if (this.boostHoldOwner && source !== 'space') return;
+      // A flamed-out hold is still "pressed" until its key is released.
+      if (this.boostHoldOwner && !this.isBoosting) this.boost.release();
+      this.boostHoldOwner = source;
+      this.setTurbo(true);
+    } else {
+      if (this.boostHoldOwner !== source) return;
+      this.boostHoldOwner = null;
+      this.setTurbo(false);
+    }
+  }
+
+  // Focus loss and visibility changes always let go, regardless of source.
+  releaseTurbo() {
+    this.boostHoldOwner = null;
+    this.setTurbo(false);
+  }
+
   togglePause() {
     if (this.state === 'PLAYING') {
       this.state = 'PAUSED';
       this.boost.reset();
+      this.boostHoldOwner = null;
       this.pauseMenuIndex = 0;
       window.soundEngine.playMenuSelect();
       this.setHudVisible(false); // the pause report owns the frame now
@@ -2643,6 +2690,7 @@ class CyberSnakeGame {
   triggerDeath(reason = 'wall') {
     this.state = 'GAME_OVER';
     this.boost.reset();
+    this.boostHoldOwner = null;
     this.setHudVisible(false); // clear the arena before the report slides in
     this.danger = { level: 0, kind: null, cell: null, side: null };
     this.dangerView = { level: 0, kind: null, cell: null, side: null, nearMiss: false, nearMissSeverity: 0 };
@@ -3821,6 +3869,10 @@ class CyberSnakeGame {
       new ResizeObserver(refit).observe(arenaBox);
     }
 
+    // First tap of a possible same-direction double-tap. Only a fresh keydown
+    // advances it, so auto-repeat and a plain release cannot arm the turbo.
+    let dirTap = null;
+
     window.addEventListener('keydown', (e) => {
       window.soundEngine.ensureContext();
 
@@ -3838,6 +3890,9 @@ class CyberSnakeGame {
         return;
       }
       if (tuningOpen) return;
+
+      // A tap left over from a previous run must not arm turbo on restart.
+      if (this.state !== 'PLAYING') dirTap = null;
 
       // Active console screen (archive / milestones / preferences)
       if (this.activeScreen === 'codex-modal' || this.activeScreen === 'achievements-modal' || this.activeScreen === 'settings-modal') {
@@ -3952,6 +4007,29 @@ class CyberSnakeGame {
         return;
       }
 
+      // Alternate turbo: a second fresh press of the current direction.
+      // Lives at the keyboard layer so touch swipes never engage it.
+      const tapDir = TAP_DIRS[e.code];
+      if (tapDir && !e.repeat) {
+        e.preventDefault();
+        const [dx, dy] = tapDir;
+        // Use the same "last accepted direction" as handleInput, so a queued
+        // turn counts: Right -> Down,Down is turn + turbo. A reversal is
+        // rejected there and therefore cannot boost here either.
+        const last = this.inputQueue.length
+          ? this.inputQueue[this.inputQueue.length - 1]
+          : this.dir;
+        const isAccepted = dx === last.x && dy === last.y;
+        const now = performance.now();
+        const isRetap = dirTap && dirTap.code === e.code && isAccepted &&
+          now - dirTap.at <= this.tuning.arrowBoostWindow * 1000;
+        dirTap = { code: e.code, at: now };
+        if (isRetap && this.arrowBoostEnabled && this.boostEnergy > BOOST_THRESHOLD) {
+          dirTap = null; // consume the pair; a third tap starts fresh
+          this.setTurboSource(`arrow:${e.code}`, true);
+        }
+      }
+
       if (e.code === 'KeyW' || e.code === 'ArrowUp') {
         e.preventDefault();
         this.handleInput(0, -1);
@@ -3971,7 +4049,7 @@ class CyberSnakeGame {
         if (this.state === 'GAME_OVER') {
           this.startGame();
         } else {
-          this.setTurbo(true);
+          this.setTurboSource('space', true);
         }
       } else if (e.code === 'KeyP' || e.code === 'Escape') {
         e.preventDefault();
@@ -3983,15 +4061,14 @@ class CyberSnakeGame {
     });
 
     window.addEventListener('keyup', (e) => {
-      if (e.code === 'Space') {
-        this.setTurbo(false);
-      }
+      if (e.code === 'Space') this.setTurboSource('space', false);
+      else if (TAP_DIRS[e.code]) this.setTurboSource(`arrow:${e.code}`, false);
     });
 
     // The keyup is lost when focus leaves mid-hold: let go for the player.
-    window.addEventListener('blur', () => this.setTurbo(false));
+    window.addEventListener('blur', () => this.releaseTurbo());
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.setTurbo(false);
+      if (document.hidden) this.releaseTurbo();
     });
 
     // Touch swipe
@@ -4047,12 +4124,12 @@ class CyberSnakeGame {
       const down = (e) => {
         e.preventDefault();
         pressed = true;
-        this.setTurbo(true);
+        this.setTurboSource('touch', true);
       };
       const up = () => {
         if (!pressed) return;
         pressed = false;
-        this.setTurbo(false);
+        this.setTurboSource('touch', false);
       };
       boostBtn.addEventListener('touchstart', down);
       boostBtn.addEventListener('mousedown', down);
@@ -4308,6 +4385,9 @@ class CyberSnakeGame {
       }
     } else if (key === 'impact') {
       this.setImpactEnabled(!this.impactEnabled);
+    } else if (key === 'arrowBoost') {
+      this.arrowBoostEnabled = !this.arrowBoostEnabled;
+      this.saveStorage();
     } else if (key === 'theme') {
       const keys = Object.keys(THEMES);
       const idx = keys.indexOf(this.themeKey);
@@ -4342,6 +4422,9 @@ class CyberSnakeGame {
     } else if (action === 'cycle-lang') {
       this.settingsRowIndex = 4;
       this.adjustSettingsValue(1);
+    } else if (action === 'cycle-arrow-boost') {
+      this.settingsRowIndex = this.settingsKeys.indexOf('arrowBoost');
+      this.adjustSettingsValue(1);
     } else if (action === 'cycle-rivalry') {
       this.settingsRowIndex = this.settingsKeys.indexOf('rivalry');
       this.adjustSettingsValue(1);
@@ -4368,6 +4451,8 @@ class CyberSnakeGame {
         chip.textContent = (window.soundEngine && window.soundEngine.ambientEnabled) ? 'ON' : 'OFF';
       } else if (key === 'impact') {
         chip.textContent = this.impactEnabled ? 'ON' : 'OFF';
+      } else if (key === 'arrowBoost') {
+        chip.textContent = this.arrowBoostEnabled ? 'ON' : 'OFF';
       } else if (key === 'theme') {
         chip.textContent = THEMES[this.themeKey] ? THEMES[this.themeKey].name : this.themeKey;
       } else if (key === 'lang') {
@@ -4727,6 +4812,7 @@ class CyberSnakeGame {
     window.soundEngine.playTactileClick();
     this.state = 'START';
     this.boost.reset();
+    this.boostHoldOwner = null;
     this.resetMagnetPull();
     this.ensureFoodSupply(); // the attract snake needs a mote if one was in flight
     this.danger = { level: 0, kind: null, cell: null, side: null };

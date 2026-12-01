@@ -363,9 +363,9 @@ fn poll(state: &mut AgentState) {
     }
 }
 
-#[tauri::command]
-fn agent_snapshot(state: tauri::State<'_, Arc<Mutex<AgentState>>>) -> Value {
-    let s = match state.lock() { Ok(v) => v, Err(_) => return json!({ "connected": false }) };
+// The poll thread queues lifecycle + tool metadata; the renderer consumes it
+// once per snapshot. Draining here is what feeds the "recent events" panel.
+fn build_snapshot(s: &mut AgentState) -> Value {
     let mut agents: Vec<Value> = Vec::new();
     let (mut active, mut idle, mut done) = (0, 0, 0);
 
@@ -393,6 +393,7 @@ fn agent_snapshot(state: tauri::State<'_, Arc<Mutex<AgentState>>>) -> Value {
             .cmp(&b.get("lastSeen").and_then(Value::as_u64).unwrap_or(0))));
     let total = agents.len();
     if agents.len() > 32 { agents.truncate(32); }
+    let events: Vec<Value> = s.queue.drain(..).collect();
 
     json!({
         "connected": true,
@@ -402,8 +403,15 @@ fn agent_snapshot(state: tauri::State<'_, Arc<Mutex<AgentState>>>) -> Value {
         "doneCount": done,
         "total": total,
         "agents": agents,
-        "rate": token_rate(&s)
+        "rate": token_rate(s),
+        "events": events
     })
+}
+
+#[tauri::command]
+fn agent_snapshot(state: tauri::State<'_, Arc<Mutex<AgentState>>>) -> Value {
+    let mut s = match state.lock() { Ok(v) => v, Err(_) => return json!({ "connected": false }) };
+    build_snapshot(&mut s)
 }
 
 fn main() {
@@ -442,6 +450,23 @@ mod tests {
         assert_eq!(s.queue[1]["data"]["tool"], "Edit");
         assert_eq!(s.queue[3]["data"]["ok"], true);
         assert_eq!(s.token_totals.get("test-1234"), Some(&42));
+    }
+
+    #[test]
+    fn snapshot_delivers_events_once() {
+        let mut s = AgentState::default();
+        let path = PathBuf::from("session.jsonl");
+        handle_line(&mut s, r#"{"type":"assistant","sessionId":"ev-1","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Read"}]}}"#, &path);
+        handle_line(&mut s, r#"{"type":"user","sessionId":"ev-1","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1"}]}}"#, &path);
+
+        let first = build_snapshot(&mut s);
+        let events = first["events"].as_array().expect("snapshot must carry events");
+        assert_eq!(events.len(), 3, "start + use + result");
+        assert_eq!(events[1]["data"]["tool"], "Read");
+        assert!(events[0]["ts"].as_u64().unwrap() > 0, "events need a timestamp");
+
+        let again = build_snapshot(&mut s);
+        assert_eq!(again["events"].as_array().unwrap().len(), 0, "events are drained once");
     }
 
     #[test]

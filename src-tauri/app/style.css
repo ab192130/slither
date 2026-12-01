@@ -644,6 +644,16 @@ body {
   z-index: 2;
 }
 
+.title-controls-hint {
+  max-width: 480px;
+  margin-top: -4px;
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--text-tertiary);
+  z-index: 2;
+}
+
 .command-menu-list {
   display: flex;
   flex-direction: column;

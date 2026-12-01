@@ -707,7 +707,9 @@
         const snap = await invoke();
         handle('status', { connected: snap.connected !== false });
         handle('agents.snapshot', snap);
-        for (const ev of (snap.events || [])) handle(ev.type, ev.data);
+        for (const ev of (snap.events || [])) {
+          handle(ev.type, Object.assign({ ts: ev.ts }, ev.data));
+        }
       } catch (_) { handle('status', { connected: false }); }
     };
     tick();
