@@ -1548,9 +1548,20 @@ input:checked + .slider:before {
   min-height: 0;
 }
 
+.archive-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+/* Wide demo stage: 2:1 matches the 24x12 codex demo grid. */
 .archive-canvas-wrap {
-  flex: 1;
-  min-height: 160px;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  max-height: 300px;
+  min-height: 140px;
   border-radius: 16px;
   background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.035) 0%, transparent 70%);
   border: 1px solid var(--border-subtle);
@@ -1561,15 +1572,89 @@ input:checked + .slider:before {
 }
 
 #codex-hero-canvas {
-  width: min(260px, 62%);
-  height: auto;
+  height: 88%;
+  width: auto;
+  aspect-ratio: 1;
   display: block;
+}
+
+#codex-demo-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#codex-hero-canvas[hidden],
+#codex-demo-canvas[hidden] {
+  display: none;
+}
+
+/* One caption line + remaining-time bar. Space is kept for hero-only items. */
+.archive-demo-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 16px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.archive-demo-meta.is-idle {
+  visibility: hidden;
+}
+
+.demo-caption {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.demo-timer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.demo-timer-track {
+  width: 64px;
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.demo-timer-track i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left center;
+  transform: scaleX(1);
+}
+
+.archive-demo-meta.no-timer .demo-timer {
+  display: none;
+}
+
+.archive-demo-meta[data-phase="pre"] .demo-timer,
+.archive-demo-meta[data-phase="off"] .demo-timer {
+  opacity: 0.35;
+}
+
+.demo-timer-label {
+  font-size: 10px;
+  font-weight: 600;
+  font-feature-settings: "tnum";
+  color: var(--text-tertiary);
 }
 
 .archive-info {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  min-height: 132px; /* room for a 3-line description: the stage stays put between items */
 }
 
 .detail-tag {
