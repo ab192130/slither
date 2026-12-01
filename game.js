@@ -65,44 +65,76 @@ const I18N = {
     entity_core: {
       name: "Luminous Pearl",
       sub: "Kvant Mirvarisi • Əsas",
-      desc: "İlanın kütləsini 1 vahid böyüdür, +10 xal verir və kombo zəncirini aktiv saxlayır.",
-      stats: "+10 Xal • Sonsuz Ömür • Tez-tez"
+      desc: "İlanın kütləsini 1 vahid böyüdür, +{points} xal verir və kombo zəncirini aktiv saxlayır.",
+      stats: "+{points} Xal • Sonsuz Ömür • Tez-tez"
     },
     entity_solar: {
       name: "Solar Singularity",
       sub: "Günəş Pulsarı • Nadir",
-      desc: "Məhdud vaxt mövcuddur. Mənimsənildikdə +50 xal verir və kombo çarpanını sürətləndirir.",
-      stats: "+50 Xal • 9.5s Ömür • Nadir"
+      desc: "Məhdud vaxt mövcuddur. Mənimsənildikdə +{points} xal verir və kombo çarpanını sürətləndirir.",
+      stats: "+{points} Xal • {life}s Ömür • Nadir"
     },
     entity_flux: {
       name: "Cryo Flux",
       sub: "Kryo Prizması • Zaman",
-      desc: "6 saniyə zamanı 40% yavaşladır; dar keçidlərdə cərrahi manevrlər etməyə imkan verir.",
-      stats: "6s Donma • Zaman Yavaşlaması • Xüsusi"
+      desc: "{duration} saniyə ilanı {slow}% yavaşladır; dar keçidlərdə cərrahi manevrlər etməyə imkan verir.",
+      stats: "+{points} Xal • {duration}s Donma • Zaman Yavaşlaması • Xüsusi"
     },
     entity_magnet: {
       name: "Quantum Magnet",
       sub: "Qravitasiya Dipolu • Cəzb",
-      desc: "7 saniyə ərzində 7 xana radiusundakı xal zərrələrini (core, signal, solar) ilanın başına çəkib yığır. Gücləndiricilərə təsir etmir.",
-      stats: "7s Müddət • 7 Xana Radius • Xüsusi"
+      desc: "{duration} saniyə ərzində {radius} xana radiusundakı xal zərrələrini (core, signal, solar) ilanın başına çəkib yığır. Gücləndiricilərə təsir etmir.",
+      stats: "+{points} Xal • {duration}s Müddət • {radius} Xana Radius • Xüsusi"
     },
     entity_ghost: {
       name: "Spectral Void",
       sub: "Spektral Faza • Kvant",
-      desc: "6.5 saniyə ilanı fazadan çıxarır; divarların və öz quyruğunun içindən toxunmadan keçir.",
-      stats: "6.5s Toxunulmazlıq • Faza Keçidi • Əfsanəvi"
+      desc: "{duration} saniyə ilanı fazadan çıxarır; divarların və öz quyruğunun içindən toxunmadan keçir.",
+      stats: "+{points} Xal • {duration}s Toxunulmazlıq • Faza Keçidi • Əfsanəvi"
     },
     entity_signal: {
       name: "Agent Signal",
       sub: "Canlı Tool Nəticəsi • Telemetriya",
-      desc: "Lokal Claude Code agentinin tamamladığı əməliyyatdan doğan zərrə. Rəngi tool növünü bildirir: Read mavi, Edit/Write yaşıl, Bash narıncı, Grep/Glob bənövşəyi, MCP açıq sian. Mənimsənildikdə +25 xal və turbo enerjisi verir. Hər rəqib ilan bir aktiv agent sessiyasını təmsil edir.",
-      stats: "+25 Xal • +18 Turbo • 14s Ömür"
+      desc: "Lokal Claude Code agentinin tamamladığı əməliyyatdan doğan zərrə. Rəngi tool növünü bildirir: Read mavi, Edit/Write yaşıl, Bash narıncı, Grep/Glob bənövşəyi, MCP açıq sian. Mənimsənildikdə +{points} xal və turbo enerjisi verir. Hər rəqib ilan bir aktiv agent sessiyasını təmsil edir.",
+      stats: "+{points} Xal • +{turbo} Turbo • {life}s Ömür"
     },
     entity_hazard: {
       name: "Monolith Pylon",
       sub: "Qara Monolit • Maneə",
       desc: "Tələlər rejimində lazer pilonları. Dəymək ölümlə nəticələnir (yalnız Spektral Fazada keçilə bilər).",
       stats: "Ölümlü Təmas • Lazer Sərhədi • Maneə"
+    },
+    // Codex demo stage captions (one short line per phase)
+    demo_core: {
+      pre: "Mirvarini götür",
+      on: "+1 uzunluq, +{points} xal"
+    },
+    demo_solar: {
+      pre: "Nadir: {life} saniyə ərzində tutulmalıdır",
+      on: "+{points} xal; tutulmayan günəş sönür"
+    },
+    demo_flux: {
+      pre: "Kryo prizmasını götür",
+      on: "İlan {slow}% yavaş hərəkət edir",
+      off: "Sürət bərpa olundu"
+    },
+    demo_signal: {
+      pre: "Agent siqnalı: rəng tool növünü bildirir",
+      on: "Hər biri +{points} xal və +{turbo} turbo"
+    },
+    demo_hazard: {
+      on: "Spektral fazada pilondan keçir",
+      off: "Faza olmadan pilona toxunmaq ölümdür"
+    },
+    demo_magnet: {
+      pre: "Maqniti götür",
+      on: "{radius} xana radius: xal zərrələri başa uçur, gücləndirici yerində qalır",
+      off: "Maqnit söndü"
+    },
+    demo_ghost: {
+      pre: "Spektral fazanı götür",
+      on: "Divarın və öz gövdəsinin içindən keçir",
+      off: "Faza bitdi: toqquşma yenə ölümcüldür"
     },
     // Clean achievement badges
     ach_first_bite: { title: "İlk Zərrə", desc: "İlk kvant zərrəsini mənimsə" },
@@ -176,44 +208,75 @@ const I18N = {
     entity_core: {
       name: "Luminous Pearl",
       sub: "Quantum Pearl • Core",
-      desc: "Expands length by 1, grants +10 base score, and maintains active multiplier chains.",
-      stats: "+10 Score • Infinite Life • Common"
+      desc: "Expands length by 1, grants +{points} base score, and maintains active multiplier chains.",
+      stats: "+{points} Score • Infinite Life • Common"
     },
     entity_solar: {
       name: "Solar Singularity",
       sub: "Amber Pulsar • High-Yield",
-      desc: "Transient entity. Grants +50 score and accelerates your active multiplier bar.",
-      stats: "+50 Score • 9.5s Life • Rare"
+      desc: "Transient entity. Grants +{points} score and accelerates your active multiplier bar.",
+      stats: "+{points} Score • {life}s Life • Rare"
     },
     entity_flux: {
       name: "Cryo Flux",
       sub: "Frost Prism • Temporal",
-      desc: "Dilates time by 40% for 6s. Enables surgical navigation through congested corridors.",
-      stats: "6s Duration • Temporal Slow • Utility"
+      desc: "Slows the snake by {slow}% for {duration}s. Enables surgical navigation through congested corridors.",
+      stats: "+{points} Score • {duration}s Duration • Temporal Slow • Utility"
     },
     entity_magnet: {
       name: "Quantum Magnet",
       sub: "Gravitational Dipole • Pull",
-      desc: "For 7s, pulls score motes (core, signal, solar) within 7 cells into the snake head and collects them. Power-ups are unaffected.",
-      stats: "7s Field • 7-Cell Pull • Utility"
+      desc: "For {duration}s, pulls score motes (core, signal, solar) within {radius} cells into the snake head and collects them. Power-ups are unaffected.",
+      stats: "+{points} Score • {duration}s Field • {radius}-Cell Pull • Utility"
     },
     entity_ghost: {
       name: "Spectral Void",
       sub: "Phase Aperture • Exotic",
-      desc: "Phases your mass for 6.5s, allowing effortless passage through walls and self body.",
-      stats: "6.5s Intangible • Phase Shift • Exotic"
+      desc: "Phases your mass for {duration}s, allowing effortless passage through walls and self body.",
+      stats: "+{points} Score • {duration}s Intangible • Phase Shift • Exotic"
     },
     entity_signal: {
       name: "Agent Signal",
       sub: "Live Tool Result • Telemetry",
-      desc: "A mote born from a completed operation of a local Claude Code agent. Its colour encodes the tool: Read blue, Edit/Write green, Bash amber, Grep/Glob violet, MCP cyan. Collecting it grants +25 points and turbo energy. Each rival snake represents one active agent session.",
-      stats: "+25 Points • +18 Turbo • 14s Lifetime"
+      desc: "A mote born from a completed operation of a local Claude Code agent. Its colour encodes the tool: Read blue, Edit/Write green, Bash amber, Grep/Glob violet, MCP cyan. Collecting it grants +{points} points and turbo energy. Each rival snake represents one active agent session.",
+      stats: "+{points} Points • +{turbo} Turbo • {life}s Lifetime"
     },
     entity_hazard: {
       name: "Monolith Pylon",
       sub: "Obsidian Pylon • Hazard",
       desc: "Dense monolithic pillars with active laser boundaries. Fatal collision unless phased.",
       stats: "Lethal Collision • Laser Boundary • Barrier"
+    },
+    demo_core: {
+      pre: "Collect the pearl",
+      on: "+1 length, +{points} points"
+    },
+    demo_solar: {
+      pre: "Rare: catch it within {life} seconds",
+      on: "+{points} points; an uncaught sun fades out"
+    },
+    demo_flux: {
+      pre: "Collect the cryo prism",
+      on: "The snake moves {slow}% slower",
+      off: "Speed restored"
+    },
+    demo_signal: {
+      pre: "Agent signal: colour encodes the tool",
+      on: "Each one: +{points} points and +{turbo} turbo"
+    },
+    demo_hazard: {
+      on: "Phased, it slips through a pylon",
+      off: "Unphased, touching a pylon is fatal"
+    },
+    demo_magnet: {
+      pre: "Collect the magnet",
+      on: "{radius}-cell radius: score motes fly to the head, power-ups stay put",
+      off: "Magnet off"
+    },
+    demo_ghost: {
+      pre: "Collect the phase",
+      on: "Passes through the wall and its own body",
+      off: "Phase over: collisions are lethal again"
     },
     ach_first_bite: { title: "First Mote", desc: "Absorb your initial quantum mote" },
     ach_score_100: { title: "Precision 100", desc: "Cross the 100-point threshold" },
@@ -303,6 +366,18 @@ const FX_SCALE = 0.5; // post-FX buffers run at half resolution for high-DPI per
 const BOOST_THRESHOLD = 10; // turbo engages above this; mirrored by .boost-tick at 10% in CSS
 const COMBO_RING_CIRCUMFERENCE = 2 * Math.PI * 18;
 
+// Single source of truth for what each pickup does. Read by gameplay
+// (handleEatFood, spawnFood, getCurrentInterval), the HUD rings, the codex
+// demo stage and the codex text ({points}, {duration}, ... placeholders).
+const PICKUP_EFFECTS = {
+  core:   { points: 10, lifetime: Infinity },
+  solar:  { points: 50, lifetime: 9.5 },
+  signal: { points: 25, lifetime: 14, turbo: 18 },
+  flux:   { points: 20, lifetime: 9.5, powerup: 'freeze', duration: 6.0, stepScale: 1.6 },
+  magnet: { points: 25, lifetime: 9.5, powerup: 'magnet', duration: 7.0 },
+  ghost:  { points: 30, lifetime: 9.5, powerup: 'ghost', duration: 6.5 }
+};
+
 // HUD semantic map. Colors mirror the --pw-* tokens in style.css :root.
 // Names stay out of the HUD: icon + draining ring + aria-label do the talking.
 const HUD_POWERUPS = {
@@ -311,15 +386,15 @@ const HUD_POWERUPS = {
     icon: '<svg viewBox="0 0 16 16"><path d="M2 4l4.5 4L2 12M9 4l4.5 4L9 12"/></svg>'
   },
   freeze: {
-    varName: '--pw-freeze', labelKey: 'powerupFreeze', full: 6,
+    varName: '--pw-freeze', labelKey: 'powerupFreeze', full: PICKUP_EFFECTS.flux.duration,
     icon: '<svg viewBox="0 0 16 16"><path d="M8 1.5v13M2.4 4.7l11.2 6.6M2.4 11.3l11.2-6.6M8 1.5L5.7 3.4M8 1.5l2.3 1.9M8 14.5l-2.3-1.9M8 14.5l2.3-1.9"/></svg>'
   },
   magnet: {
-    varName: '--pw-magnet', labelKey: 'powerupMagnet', full: 7,
+    varName: '--pw-magnet', labelKey: 'powerupMagnet', full: PICKUP_EFFECTS.magnet.duration,
     icon: '<svg viewBox="0 0 16 16"><path d="M3.5 3v4.2a4.5 4.5 0 009 0V3"/><path d="M3.5 3h2.6M9.9 3h2.6"/></svg>'
   },
   ghost: {
-    varName: '--pw-ghost', labelKey: 'powerupGhost', full: 6.5,
+    varName: '--pw-ghost', labelKey: 'powerupGhost', full: PICKUP_EFFECTS.ghost.duration,
     icon: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5"/><path d="M5.2 8a2.8 2.8 0 015.6 0"/></svg>'
   }
 };
@@ -332,6 +407,22 @@ const MAGNET_PULL = {
   durationPerCell: 0.016,
   arrivalGap: 0.06        // spacing between collections so cues never stack
 };
+
+// Codex copy carries {points}, {duration}, {life}, {turbo}, {radius} and {slow}
+// placeholders, filled from PICKUP_EFFECTS so the text cannot drift from the code.
+function fillPickupText(text, type) {
+  const e = PICKUP_EFFECTS[type] || {};
+  const vals = {
+    points: e.points,
+    duration: e.duration,
+    life: e.lifetime,
+    turbo: e.turbo,
+    radius: MAGNET_PULL.radius,
+    slow: e.stepScale ? (1 - 1 / e.stepScale) * 100 : undefined
+  };
+  return String(text || '').replace(/\{(\w+)\}/g, (m, k) =>
+    (typeof vals[k] === 'number' && isFinite(vals[k])) ? String(Math.round(vals[k] * 10) / 10) : m);
+}
 
 class CyberSnakeGame {
   constructor() {
@@ -734,7 +825,7 @@ class CyberSnakeGame {
     let v = this.baseStepInterval;
     if (this.isBoosting) v *= 0.54;
     if (this.activePowerups.speed > 0) v *= 0.68;
-    if (this.activePowerups.freeze > 0) v *= 1.6;
+    if (this.activePowerups.freeze > 0) v *= PICKUP_EFFECTS.flux.stepScale;
     return v;
   }
 
@@ -1272,7 +1363,7 @@ class CyberSnakeGame {
       type: 'signal',
       color,
       tool: tool || 'tool',
-      lifetime: 14,
+      lifetime: PICKUP_EFFECTS.signal.lifetime,
       age: 0,
       entryDuration: 0.45
     });
@@ -1870,7 +1961,7 @@ class CyberSnakeGame {
       x: pos.x,
       y: pos.y,
       type,
-      lifetime: (type === 'core') ? Infinity : 9.5,
+      lifetime: PICKUP_EFFECTS[type].lifetime,
       age: 0,
       entryDuration: 0.45
     });
@@ -1893,6 +1984,7 @@ class CyberSnakeGame {
   }
 
   // --- QUANTUM MAGNET ---
+  // Shared with CodexDemo, like step(): collection goes through this.handleEatFood.
   // A captured mote leaves the grid (`foods`) for `pulledFoods`: from then on it
   // cannot expire or be contested, and it is always collected on arrival.
   resetMagnetPull() {
@@ -2102,6 +2194,9 @@ class CyberSnakeGame {
     return { x, y };
   }
 
+  // Also run by CodexDemo (codex-demo.js) on its own state. Keep side effects
+  // behind this.handleEatFood / triggerDeath / unlockAchievement so the demo
+  // can stay silent and never reach the live run.
   step() {
     if (this.inputQueue.length > 0) {
       this.dir = this.inputQueue.shift();
@@ -2199,7 +2294,8 @@ class CyberSnakeGame {
       if (this.combo >= 5) this.unlockAchievement('ach_combo_5');
     }
 
-    let basePts = 10;
+    const effect = PICKUP_EFFECTS[food.type] || PICKUP_EFFECTS.core;
+    const basePts = effect.points;
     let particleColor = '#ffffff';
     let label = `+${basePts * this.combo}`;
     let pickupKey = null;
@@ -2208,31 +2304,26 @@ class CyberSnakeGame {
 
     switch (food.type) {
       case 'core':
-        basePts = 10;
         particleColor = this.theme.primary;
         this.applyImpact('core', pxX, pxY, this.dir);
         break;
 
       case 'signal':
         // Live Claude Code tool result — reward + a small turbo top-up.
-        basePts = 25;
         label = `+${basePts * this.combo} ${food.tool || 'AGENT'}`;
         particleColor = food.color || '#67e8f9';
         this.applyImpact('core', pxX, pxY, this.dir);
-        this.boostEnergy = Math.min(this.maxBoostEnergy, this.boostEnergy + 18);
+        this.boostEnergy = Math.min(this.maxBoostEnergy, this.boostEnergy + effect.turbo);
         break;
 
       case 'solar':
-        basePts = 50;
         particleColor = '#f59e0b';
-        label = `+${basePts * this.combo}`;
         this.applyImpact('solar', pxX, pxY, this.dir);
         break;
 
       case 'flux':
-        basePts = 20;
         particleColor = '#38bdf8';
-        this.activePowerups.freeze = 6.0;
+        this.activePowerups.freeze = effect.duration;
         pickupKey = 'freeze';
         label = I18N[this.lang].powerupFreeze;
         this.unlockAchievement('ach_freeze');
@@ -2240,18 +2331,16 @@ class CyberSnakeGame {
         break;
 
       case 'magnet':
-        basePts = 25;
         particleColor = '#a855f7';
-        this.activePowerups.magnet = 7.0;
+        this.activePowerups.magnet = effect.duration;
         pickupKey = 'magnet';
         label = I18N[this.lang].powerupMagnet;
         this.applyImpact('powerup', pxX, pxY, this.dir, 'magnet');
         break;
 
       case 'ghost':
-        basePts = 30;
         particleColor = 'rgba(255, 255, 255, 0.85)';
-        this.activePowerups.ghost = 6.5;
+        this.activePowerups.ghost = effect.duration;
         pickupKey = 'ghost';
         label = I18N[this.lang].powerupGhost;
         this.applyImpact('powerup', pxX, pxY, this.dir, 'ghost');
@@ -2428,9 +2517,9 @@ class CyberSnakeGame {
     this.update(simDt);
     this.draw(dt);
 
-    // Render live hero preview when entity archive is open
+    // The archive stage animates only while the codex screen is open.
     if (this.activeScreen === 'codex-modal') {
-      this.renderCodexHero(timestamp * 0.004);
+      this.renderCodexStage(dt, timestamp);
     }
 
     requestAnimationFrame((t) => this.loop(t));
@@ -4017,6 +4106,7 @@ class CyberSnakeGame {
 
   // ENTITY ARCHIVE
   showCodexModal(silent = false) {
+    if (this.codexStage) this.codexStage.restart();
     this.renderCodexList();
     if (!silent) this.openScreen('codex-modal');
   }
@@ -4069,11 +4159,30 @@ class CyberSnakeGame {
     const sub = document.getElementById('codex-detail-sub');
     if (sub) sub.textContent = d.sub;
     const desc = document.getElementById('codex-detail-desc');
-    if (desc) desc.textContent = d.desc;
+    if (desc) desc.textContent = fillPickupText(d.desc, item.type);
     const stats = document.getElementById('codex-detail-stats');
-    if (stats) stats.textContent = d.stats;
+    if (stats) stats.textContent = fillPickupText(d.stats, item.type);
     const idxEl = document.getElementById('codex-index');
     if (idxEl) idxEl.textContent = `${String(this.codexIndex + 1).padStart(2, '0')} / ${String(this.codexEntities.length).padStart(2, '0')}`;
+
+    // Items with a scripted demo get the live mini arena; the rest keep the hero icon.
+    const hasDemo = !!(window.CodexStage && window.CodexStage.hasDemo(item.type));
+    if (hasDemo && !this.codexStage) this.codexStage = new window.CodexStage(this);
+    const demoCanvas = document.getElementById('codex-demo-canvas');
+    const heroCanvas = document.getElementById('codex-hero-canvas');
+    if (demoCanvas) demoCanvas.hidden = !hasDemo;
+    if (heroCanvas) heroCanvas.hidden = hasDemo;
+    if (this.codexStage) this.codexStage.select(hasDemo ? item.type : null);
+  }
+
+  renderCodexStage(dt, timestamp) {
+    const item = this.codexEntities[this.codexIndex];
+    if (!item) return;
+    if (this.codexStage && this.codexStage.type === item.type) {
+      this.codexStage.render(dt);
+    } else {
+      this.renderCodexHero(timestamp * 0.004);
+    }
   }
 
   renderCodexHero(now) {

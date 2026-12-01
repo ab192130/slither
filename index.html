@@ -314,8 +314,18 @@
           <div class="screen-body split">
             <div class="archive-list" id="codex-list"></div>
             <div class="archive-detail">
-              <div class="archive-canvas-wrap">
-                <canvas id="codex-hero-canvas" width="320" height="320"></canvas>
+              <div class="archive-stage">
+                <div class="archive-canvas-wrap">
+                  <canvas id="codex-hero-canvas" width="320" height="320"></canvas>
+                  <canvas id="codex-demo-canvas" hidden></canvas>
+                </div>
+                <div id="codex-demo-meta" class="archive-demo-meta is-idle">
+                  <span id="codex-demo-caption" class="demo-caption"></span>
+                  <span class="demo-timer" aria-hidden="true">
+                    <span class="demo-timer-track"><i id="codex-demo-timer-fill"></i></span>
+                    <span id="codex-demo-timer-label" class="demo-timer-label"></span>
+                  </span>
+                </div>
               </div>
               <div class="archive-info">
                 <div id="codex-detail-tag" class="detail-tag">CORE</div>
@@ -499,5 +509,6 @@
   <script src="boost.js"></script>
   <script src="agent-link.js"></script>
   <script src="game.js"></script>
+  <script src="codex-demo.js"></script>
 </body>
 </html>
