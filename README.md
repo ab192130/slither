@@ -61,13 +61,13 @@ Hər təmasın çəkisi var — kamera, vaxt, səs və cihaz birlikdə reaksiya 
 - **Yorğunluq qoruyucusu**: eyni tip zərbə qısa müddətdə təkrarlansa intensivliyi 45%-ə düşür — kombo zamanı kamera "titrək maşına" çevrilmir.
 - **Səbəbə görə ölüm səsi**: divar = 808 kick, gövdə = boğuq thud, monolit = metal rezonans, vaxt = soyuq enən ton.
 - **Kombo ilə böyüyən intensivlik**: zəncir uzandıqca hər yeyişin mikro-zərbəsi güclənir və ambient uğultusu sakitcə dərinləşir (əlavə ton və pulsasiya yoxdur).
-- **Pickup səsləri**: sintez yox, hər tipin öz **yazılmış səs ailəsi** var (Kenney, CC0; `pickup-samples.js`): core = tünd taxta, signal = orta şüşə, solar = ağır zəng, freeze = ağır şüşə, magnet = ağır metal, ghost = güc sahəsi. Hər ailənin variantları növbə ilə çalınır.
+- **Pickup səsləri**: sintez yox, hər tipin öz **yazılmış səs ailəsi** var (Kenney, CC0; `games/snake/pickup-samples.js`): core = tünd taxta, signal = orta şüşə, solar = ağır zəng, freeze = ağır şüşə, magnet = ağır metal, ghost = güc sahəsi. Hər ailənin variantları növbə ilə çalınır.
 - **Pitch variasiyası**: təkrarlanan səslər random deyil, deterministik olaraq dəyişir — menu click-ləri və pickup-lar 5 pilləli döngüdə, agent beat-i və turbo 3 variantlı, pickup zərbəsi hər kombo pilləsində yarım ton qalxır, near-miss isə yaxınlıqca daha dərin, uzaqca daha yüngül ton verir.
 - **Haptika**: mobil titrəmə və gamepad rumble (mövcud olduqda).
 - **Obyekt poolingu**: zərrə, dalğa və yazı obyektləri təkrar istifadə olunur — uzun sessiyada GC mikro-stopları yoxdur.
 - **Accessibility**: `prefers-reduced-motion` effektləri 30%-ə endirir; `TƏNZİMLƏMƏLƏR → TƏSİR EFFEKTLƏRİ` ilə tam söndürmək olar (localStorage-də saxlanır).
 
-### Turbo fazaları (`boost.js`)
+### Turbo fazaları (`games/snake/boost.js`)
 
 Sürət ani dəyişir (idarə dəqiqliyi toxunulmazdır), yalnız görüntü və səs rampalanır.
 
@@ -120,10 +120,31 @@ HUD oyunun üzərində veb-overlay deyil, oyunun öz qatıdır. Üç zona və ü
 - **Mərkəz — vəziyyət**: bütün aktiv gücləndiricilər eyni anda göstərilir; hər biri **ikon + boşalan halqa + saniyə** (kiçik ekranda yalnız halqa). Tam lokalizasiya olunmuş ad `title`/`aria-label`-dədir — görünən HUD cümlə daşımır. Taym-atak eyni dildə seqmentli halqaya çevrilib.
 - **Sağ — resurslar**: kombo rəqəmi boşalan halqanın içində (1× olduqda sönük); turbo zolağı `scaleX` ilə hərəkət edir və **10 vahidlik aktivasiya astanası** kiçik tick ilə işarələnib. Astana keçildiyində başın üzərində bir dəfəlik ağ impulslu halqa çırpılır — davamlı yanıb-sönmə yoxdur.
 - **Diegetic qat**: kombo, başın ətrafında qalın (≥2.5 px) parıldayan doldurulma yayı, solğun track və yayın ucunda ağ nöqtə ilə oxunur; üstündə isə dik **`3x`** etiketi mənanı açıq edir. Turbo-hazır siqnalı da başdadır. Göz arenadan ayrılmır; təhlükə indikatoru da dünyadadır (`drawDanger`).
-- **Tokenlar**: `--pw-speed / --pw-freeze / --pw-magnet / --pw-ghost` rəngləri `style.css :root`-da, `HUD_POWERUPS` xəritəsi `game.js`-də; `--hud-meter / --hud-soft` vaxtları isə 150 / 300 ms (giriş 200, çıxış 140 ms). Bir rəng iki məna daşımır.
+- **Tokenlar**: `--pw-speed / --pw-freeze / --pw-magnet / --pw-ghost` rəngləri `style.css :root`-da, `HUD_POWERUPS` xəritəsi `games/snake/game.js`-də; `--hud-meter / --hud-soft` vaxtları isə 150 / 300 ms (giriş 200, çıxış 140 ms). Bir rəng iki məna daşımır.
 - **Texniki**: `updateHUD()` dirty-checked — dəyişməyən dəyərlər üçün DOM-a yazılmır; zolaqlar `width` əvəzinə `transform: scaleX()` istifadə edir; HUD heç bir pointer event qəbul etmir. HUD `#canvas-wrapper`-in içində, bütün modalların altındadır və **yalnız `PLAYING` vəziyyətində görünür** — pause, ölüm və menyuda çərçivəni tərk etmir. `prefers-reduced-motion` pop və keçidləri söndürür.
 - **Kinetik ux**: HUD dünya ilə **eyni fizikanı, yarım amplitudu** paylaşır. `--hud-time-scale` hər kadrda oyundan törəyir: turbo keçidləri 1.3× sürətləndirir, freeze 0.75×, slow-mo və hit-stop yavaşladır, `[T] → Decay` də HUD-ə təsir edir. Yalnız ağır hadisələrdə (spawn / solar / death) üç HUD zonası zərbəyə **1–2 px əks istiqamətdə** yay kimi cavab verir; hər yeyişdə yox. Gücləndirici çipi arenada alındığı xanadan 8 px sürüşərək yerinə oturur. Giriş 200 ms, çıxış 140 ms + yuxarı sürüşmə — modal özü 250 ms-də gəlir, aralarında nefəs boşluğu var. Kombo 1× və turbo hazır olmayanda HUD demək olar kiə hərəkətsizdir (ambient nəbz yoxdur).
 - **Validasiya**: 5 saniyəlik baxış testi — "Xal? Turbo hazırdırmı? Təhlükə haradan gəlir?" suallarına səhv cavab verilirsə, iyerarxiya yenidən nəzərdən keçirilir.
+
+---
+
+## ▣ Struktur: qabıq və oyunlar
+
+App bir neçə oyunu daşıyacaq. Hər oyunun ortaq istifadə etdiyi hissə **qabıqdadır**, oyunun özünə aid olan hər şey isə öz qovluğunda:
+
+```
+shell/
+  storage.js      localStorage namespace: hub.shell.* və hub.games.<id>.*
+  shell.js        dil, aktiv oyun, oyun modullarının qeydiyyatı
+  audio.js        səs mühərriki
+  agent-link.js   agent sidebar-ı və bridge müştərisi (heç bir oyundan asılı deyil)
+games/snake/
+  index.js        Shell.register({ id, title, mount, pause, resume, unmount })
+  game.js, rivals.js, boost.js, particles.js, pickup-samples.js, codex-demo.js
+```
+
+Oyun paylaşılan hər şeyi `mount(root, ctx)` vasitəsilə alır: `ctx = { shell, agents, storage, audio }`. Oyun localStorage-a birbaşa yazmır, `ctx.storage` istifadə edir. Köhnə `slither_*` açarları ilk açılışda bir dəfə yeni namespace-ə köçürülür və silinmir, ona görə köhnə versiyaya qayıtmaq mümkündür.
+
+Hələlik ilan oyununun DOM-u (HUD, menyular) `index.html`-dədir, launcher isə yoxdur: qeydiyyatdan keçən ilk oyun avtomatik açılır.
 
 ---
 
@@ -207,7 +228,7 @@ Hamısı `TƏSİR EFFEKTLƏRİ` açarına və `prefers-reduced-motion`-a tabedir
 
 Rəqib ilanlar oyunçunun **eyni siluetini** daşıyır: sub-piksel interpolyasiya, axıcı gövdə, ellips baş və qoşa optik sensor. İncə fərqlər onları "başqa agent" kimi oxunur qılar: agentə görə rəng, üst-üstə düşən seqmentlərin muncuq izi ilə yarımşəffaf çizim və başın üstündə qısa ID (`SRC·`, `SHAD…`).
 
-**Rollar** (`rivals.js`): rəng sessiyanı göstərir, forma və hərəkət isə onun hazırda nə etdiyini. Rolu `agent-link.js` son 8 tool çağırışından oxuyur (oyundan asılı deyil): ilk rol üçün eyni növdən 2, dəyişmək üçün 5 çağırış lazımdır. `Agent / Task` işləyərkən (ən azı 20 s) rol Dirijor olur.
+**Rollar** (`games/snake/rivals.js`): rəng sessiyanı göstərir, forma və hərəkət isə onun hazırda nə etdiyini. Rolu `shell/agent-link.js` son 8 tool çağırışından oxuyur (oyundan asılı deyil): ilk rol üçün eyni növdən 2, dəyişmək üçün 5 çağırış lazımdır. `Agent / Task` işləyərkən (ən azı 20 s) rol Dirijor olur.
 
 | Rol | Tool | Oyunda |
 |---|---|---|
@@ -281,7 +302,7 @@ cargo build --release
 .\target\release\slither-agent-link.exe
 ```
 
-Veb fayllarında (`game.js`, `style.css`, `agent-link.js` və s.) dəyişiklik edəndə **hər dəfə** `node sync-app.js` çağırın, sonra yenidən build edin.
+Veb fayllarında (`shell/`, `games/`, `index.html`, `style.css`) dəyişiklik edəndə **hər dəfə** `node sync-app.js` çağırın, sonra yenidən build edin.
 
 Backend testləri:
 ```powershell
@@ -292,7 +313,7 @@ Release exe ~9.2 MB, native WebView2 render. Screenshot: `tauri-shot.png`; lifec
 
 ### Necə işləyir
 - `src-tauri/src/main.rs` — `bridge.js`-in Rust portu: Claude/OpenCode/Codex mənbələri read-only, 400 ms poll, 9 s sessiya idle, 5 s token window.
-- `agent-link.js` Tauri mühitini avtomatik tanıyır və SSE əvəzinə `invoke('agent_snapshot')` ilə 500 ms-də sorğu atır. Hadisə axını və oyun inteqrasiyası dəyişməz.
+- `shell/agent-link.js` Tauri mühitini avtomatik tanıyır və SSE əvəzinə `invoke('agent_snapshot')` ilə 500 ms-də sorğu atır. Hadisə axını və oyun inteqrasiyası dəyişməz.
 
 ### Electrobun arxivi
 

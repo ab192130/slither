@@ -23,8 +23,10 @@
   const DEFAULT_URL = 'http://127.0.0.1:8787/events';
   const params = new URLSearchParams(window.location.search);
   const URL_OVERRIDE = params.get('agentBridge');
-  const STORAGE_KEY = 'slither_agent_feed_v2';
-  const DONE_OPEN_KEY = 'slither_agent_done_open';
+  // Shell-wide settings: the agent panel is the same for every game.
+  const store = window.HubStorage.shell;
+  const STORAGE_KEY = 'agent.visible';
+  const DONE_OPEN_KEY = 'agent.doneOpen';
   const EVENT_LIMIT = 5;
 
   function transportKind() {
@@ -160,13 +162,9 @@
   };
 
   function currentLang() {
-    const g = window.game;
-    if (g && STRINGS[g.lang]) return g.lang;
-    try {
-      const l = localStorage.getItem('slither_lang');
-      if (STRINGS[l]) return l;
-    } catch (_) {}
-    return 'az';
+    // The shell owns the language; this file never reads a game's state.
+    const l = window.Shell ? window.Shell.lang : store.getItem('lang');
+    return STRINGS[l] ? l : 'az';
   }
 
   const state = {
@@ -202,12 +200,12 @@
   const els = {};
   const rowEls = new Map();
 
-  try { visible = localStorage.getItem(STORAGE_KEY) !== '0'; } catch (_) {}
-  try { doneOpen = localStorage.getItem(DONE_OPEN_KEY) === '1'; } catch (_) {}
+  visible = store.getItem(STORAGE_KEY) !== '0';
+  doneOpen = store.getItem(DONE_OPEN_KEY) === '1';
 
   function endpoint() {
     if (URL_OVERRIDE) return URL_OVERRIDE;
-    try { return localStorage.getItem('slither_agent_url') || DEFAULT_URL; } catch (_) { return DEFAULT_URL; }
+    return store.getItem('agent.url') || DEFAULT_URL;
   }
 
   function on(type, fn) {
@@ -486,7 +484,7 @@
       const action = btn.dataset.afAction;
       if (action === 'toggle-done') {
         doneOpen = !doneOpen;
-        try { localStorage.setItem(DONE_OPEN_KEY, doneOpen ? '1' : '0'); } catch (_) {}
+        store.setItem(DONE_OPEN_KEY, doneOpen ? '1' : '0');
         dirty = true;
       } else if (action === 'retry') {
         connect();
@@ -532,7 +530,7 @@
   function toggle() {
     visible = !visible;
     applyVisibility();
-    try { localStorage.setItem(STORAGE_KEY, visible ? '1' : '0'); } catch (_) {}
+    store.setItem(STORAGE_KEY, visible ? '1' : '0');
   }
 
   function applyLanguage(t) {

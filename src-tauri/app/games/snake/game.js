@@ -455,7 +455,11 @@ function fillPickupText(text, type) {
 }
 
 class CyberSnakeGame {
-  constructor() {
+  constructor(ctx = {}) {
+    // Everything shared comes from the shell (see shell/shell.js).
+    this.shell = ctx.shell || null;
+    this.agents = ctx.agents || null;
+    this.store = ctx.storage || window.HubStorage.game('snake');
     this.canvas = document.getElementById('game-canvas');
     this.ctx = this.canvas.getContext('2d', { alpha: false });
     this.particles = new ParticleSystem();
@@ -617,31 +621,31 @@ class CyberSnakeGame {
 
   loadStorage() {
     try {
-      const savedScore = localStorage.getItem('slither_high');
+      const savedScore = this.store.getItem('high');
       if (savedScore) this.highScore = parseInt(savedScore, 10) || 0;
 
-      const savedTheme = localStorage.getItem('slither_theme');
+      const savedTheme = this.store.getItem('theme');
       if (savedTheme && THEMES[savedTheme]) this.themeKey = savedTheme;
       else this.themeKey = 'obsidian';
 
-      const savedLang = localStorage.getItem('slither_lang');
-      if (savedLang && I18N[savedLang]) this.lang = savedLang;
+      const shellLang = this.shell ? this.shell.lang : null;
+      if (shellLang && I18N[shellLang]) this.lang = shellLang;
 
-      const savedAchs = localStorage.getItem('slither_ach');
+      const savedAchs = this.store.getItem('ach');
       if (savedAchs) {
         JSON.parse(savedAchs).forEach(id => this.unlockedAchievements.add(id));
       }
 
-      const savedImpact = localStorage.getItem('slither_impact');
+      const savedImpact = this.store.getItem('impact');
       if (savedImpact !== null) this.impactEnabled = savedImpact === '1';
 
-      const savedArrowBoost = localStorage.getItem('slither_arrow_boost');
+      const savedArrowBoost = this.store.getItem('arrowBoost');
       if (savedArrowBoost !== null) this.arrowBoostEnabled = savedArrowBoost === '1';
 
-      const savedRivalry = localStorage.getItem('slither_rivalry');
+      const savedRivalry = this.store.getItem('rivalry');
       if (savedRivalry && RivalBrain.RIVALRY[savedRivalry]) this.rivalry = savedRivalry;
 
-      const savedTune = localStorage.getItem('slither_tune');
+      const savedTune = this.store.getItem('tune');
       if (savedTune) {
         const parsed = JSON.parse(savedTune);
         for (const k of Object.keys(TUNING_DEFAULTS)) {
@@ -653,14 +657,13 @@ class CyberSnakeGame {
 
   saveStorage() {
     try {
-      localStorage.setItem('slither_high', this.highScore.toString());
-      localStorage.setItem('slither_theme', this.themeKey);
-      localStorage.setItem('slither_lang', this.lang);
-      localStorage.setItem('slither_ach', JSON.stringify([...this.unlockedAchievements]));
-      localStorage.setItem('slither_impact', this.impactEnabled ? '1' : '0');
-      localStorage.setItem('slither_arrow_boost', this.arrowBoostEnabled ? '1' : '0');
-      localStorage.setItem('slither_tune', JSON.stringify(this.tuning));
-      localStorage.setItem('slither_rivalry', this.rivalry);
+      this.store.setItem('high', this.highScore.toString());
+      this.store.setItem('theme', this.themeKey);
+      this.store.setItem('ach', JSON.stringify([...this.unlockedAchievements]));
+      this.store.setItem('impact', this.impactEnabled ? '1' : '0');
+      this.store.setItem('arrowBoost', this.arrowBoostEnabled ? '1' : '0');
+      this.store.setItem('tune', JSON.stringify(this.tuning));
+      this.store.setItem('rivalry', this.rivalry);
     } catch (e) {}
   }
 
@@ -1206,6 +1209,7 @@ class CyberSnakeGame {
   setLanguage(lang) {
     if (!I18N[lang]) return;
     this.lang = lang;
+    if (this.shell) this.shell.setLang(lang);
     this.saveStorage();
     this.updateLanguageUI();
   }
@@ -1319,7 +1323,7 @@ class CyberSnakeGame {
   // --- CLAUDE CODE AGENT LINK (read-only local telemetry) ---
 
   initAgentLink() {
-    const link = window.AgentLink;
+    const link = this.agents;
     if (!link || this.agentLinkBound) return;
     this.agentLinkBound = true;
 
@@ -1408,7 +1412,7 @@ class CyberSnakeGame {
     if (!pos) return;
     this.lastAgentSignalAt = now;
 
-    const colors = (window.AgentLink && window.AgentLink.TOOL_COLORS) || {};
+    const colors = (this.agents && this.agents.TOOL_COLORS) || {};
     const color = colors[tool] || colors.tool || '#67e8f9';
 
     this.foods.push({
@@ -1567,7 +1571,7 @@ class CyberSnakeGame {
   createAgentRival(meta, idx) {
     // Identity hue comes from AgentLink, so the ribbon, its label and its
     // sidebar row always share one colour.
-    const link = window.AgentLink;
+    const link = this.agents;
     const palette = this.agentRivalPalette;
     const color = link && link.colorFor ? link.colorFor(meta.id) : palette[idx % palette.length];
     const dirs = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }];
@@ -1644,7 +1648,7 @@ class CyberSnakeGame {
   }
 
   updateAgentRivals(dt) {
-    const link = window.AgentLink;
+    const link = this.agents;
     for (const r of this.agentRivals) {
       r.role = link && link.roleOf ? link.roleOf(r.id) : null;
       const level = link && link.levelOf ? link.levelOf(r.id) : 1;
@@ -1806,7 +1810,7 @@ class CyberSnakeGame {
     const cell = this.cellSize;
     const playing = this.state === 'PLAYING';
     // Hovering a sidebar row spotlights that ribbon and recedes the rest.
-    const hoverId = window.AgentLink ? window.AgentLink.hoverId : null;
+    const hoverId = this.agents ? this.agents.hoverId : null;
     const spotlight = hoverId && this.agentRivals.some(r => r.id === hoverId) ? hoverId : null;
 
     ctx.save();
@@ -2004,7 +2008,7 @@ class CyberSnakeGame {
   }
 
   rivalLabel(r) {
-    const link = window.AgentLink;
+    const link = this.agents;
     const name = r.name || r.id;
     const short = link && link.shortName ? link.shortName(name) : String(name).slice(0, 8);
     // Claude was the first provider; its ribbons stay unbadged. The others
@@ -2793,7 +2797,7 @@ class CyberSnakeGame {
       item.style.setProperty('--sc', p.color);
       item.append(el('span', 'share-name', p.name));
       if (p.source && p.source !== 'claude') {
-        const providers = window.AgentLink && window.AgentLink.PROVIDERS;
+        const providers = this.agents && this.agents.PROVIDERS;
         const prov = providers && providers[p.source];
         const badge = el('span', 'share-src', prov ? prov.short : p.source.slice(0, 2).toUpperCase());
         badge.title = prov ? prov.label : p.source;
@@ -2873,6 +2877,7 @@ class CyberSnakeGame {
   }
 
   loop(timestamp) {
+    if (this.stopped) return; // set by the snake module's unmount()
     if (!this.lastTime) this.lastTime = timestamp;
     // A frame timestamp can predate a performance.now() reset (start, resume),
     // so clamp below zero too: negative time breaks canvas radii.
@@ -4842,6 +4847,3 @@ class CyberSnakeGame {
   }
 }
 
-window.addEventListener('DOMContentLoaded', () => {
-  window.game = new CyberSnakeGame();
-});
