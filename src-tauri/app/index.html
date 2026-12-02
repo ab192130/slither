@@ -24,17 +24,21 @@
 
   <!-- App Wrapper -->
   <div id="game-container">
+    <!-- App bar: the window's title bar (shell/appbar.js). The desktop build has no native one. -->
+    <header id="app-bar" class="shell-ui app-bar" data-tauri-drag-region>
+      <button type="button" class="ab-btn" data-bar="home"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 3l5.5 4.5V13H2.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="ab-btn" data-ide-action="toggle" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8h2.6l1.6-4.5 3 9 1.7-4.5h4.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <span class="ab-sep" aria-hidden="true"></span>
+      <button type="button" class="ab-btn" data-bar="back"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <span class="ab-drag" data-tauri-drag-region></span>
+      <button type="button" class="ab-win" data-win="min"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <button type="button" class="ab-win" data-win="max"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <button type="button" class="ab-win ab-close" data-win="close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
+    </header>
     <div id="app-shell">
 
       <!-- IDE chrome: docked sidebar, not a floating card -->
       <aside id="left-sidebar" class="ide-sidebar">
-        <div class="ide-activity-bar" aria-label="Sidebar actions">
-          <button class="ide-activity-btn active" type="button" data-ide-action="toggle" title="NEURAL LINK [G]" aria-pressed="true">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8h2.6l1.6-4.5 3 9 1.7-4.5h4.1"/></svg>
-          </button>
-          <span class="ide-activity-spacer"></span>
-          <kbd class="ide-activity-foot" aria-hidden="true">G</kbd>
-        </div>
         <div id="left-rail" class="ide-panel"></div>
       </aside>
 
@@ -554,6 +558,7 @@
   <script src="shell/shell.js"></script>
   <script src="shell/home.js"></script>
   <script src="shell/onboarding.js"></script>
+  <script src="shell/appbar.js"></script>
   <!-- Games -->
   <script src="games/snake/pickup-samples.js"></script>
   <script src="games/snake/particles.js"></script>

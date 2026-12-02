@@ -26,7 +26,6 @@
   // Shell-wide settings: the agent panel is the same for every game.
   const store = window.HubStorage.shell;
   const STORAGE_KEY = 'agent.visible';
-  const DONE_OPEN_KEY = 'agent.doneOpen';
   const EVENT_LIMIT = 5;
 
   function transportKind() {
@@ -136,24 +135,22 @@
 
   const STRINGS = {
     az: {
-      groupWork: 'İŞLƏYİR', groupIdle: 'GÖZLƏYİR', groupDone: 'BİTDİ',
+      title: 'Agentlər',
       work: 'işləyir', idle: 'gözləyir', done: 'bitdi',
       offline: 'Bridge bağlı deyil', retry: 'Yenidən qoş',
       none: 'Hələ agent sessiyası yoxdur',
       noneHint: 'Claude, OpenCode və ya Codex-də sessiya açanda burada görünəcək.',
-      recent: 'SON HADİSƏLƏR', logEmpty: 'Hadisə yoxdur',
       started: 'başladı', ended: 'bitdi',
       tools: 'alət', faults: 'xəta',
       online: 'Qoşulub', offlineDot: 'Qoşulmayıb',
       toggle: 'Agent paneli'
     },
     en: {
-      groupWork: 'WORKING', groupIdle: 'WAITING', groupDone: 'DONE',
+      title: 'Agents',
       work: 'working', idle: 'waiting', done: 'done',
       offline: 'Bridge offline', retry: 'Reconnect',
       none: 'No agent sessions yet',
       noneHint: 'Open a session in Claude, OpenCode or Codex and it shows up here.',
-      recent: 'RECENT', logEmpty: 'No events yet',
       started: 'started', ended: 'finished',
       tools: 'tools', faults: 'faults',
       online: 'Connected', offlineDot: 'Not connected',
@@ -189,19 +186,15 @@
   let source = null;
   let panel = null;
   let visible = true;
-  let doneOpen = false;
   let dirty = true;
   let reconnectTimer = null;
   let pollTimer = null;
   let lang = null;
-  let lastStatusHtml = '';
-  let lastLogHtml = '';
 
   const els = {};
   const rowEls = new Map();
 
   visible = store.getItem(STORAGE_KEY) !== '0';
-  doneOpen = store.getItem(DONE_OPEN_KEY) === '1';
 
   function endpoint() {
     if (URL_OVERRIDE) return URL_OVERRIDE;
@@ -399,18 +392,9 @@
     }
   }
 
-  function shortTime(ts) {
-    const d = new Date(ts || Date.now());
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  }
-
   function age(ms) {
     const s = Math.max(0, Math.floor(ms / 1000));
     return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m` : `${Math.floor(s / 3600)}h`;
-  }
-
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
   function phaseKey(status) {
@@ -420,20 +404,6 @@
   }
 
   // --- PANEL ---------------------------------------------------------
-
-  function makeGroupHead(key, collapsible) {
-    const el = document.createElement(collapsible ? 'button' : 'div');
-    el.className = 'af-group-head' + (collapsible ? ' is-collapsible' : '');
-    if (collapsible) {
-      el.type = 'button';
-      el.dataset.afAction = 'toggle-done';
-    }
-    el.innerHTML = (collapsible
-      ? '<svg class="af-chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 2l3 3-3 3"/></svg>'
-      : '') + '<span class="af-group-label"></span><span class="af-group-n"></span>';
-    el.dataset.group = key;
-    return el;
-  }
 
   function buildPanel() {
     if (panel && document.getElementById('agent-feed')) return;
@@ -445,50 +415,29 @@
       panel.setAttribute('aria-label', 'Local agent session registry');
       panel.innerHTML = `
         <header class="af-head">
-          <span class="af-title">NEURAL LINK</span>
-          <span class="af-dot" id="af-dot" role="img"></span>
+          <span class="af-title" id="af-title"></span>
+          <span class="af-count" id="af-count"></span>
         </header>
-        <div class="af-status">
-          <div class="af-status-line" id="af-status-line"></div>
-          <div class="af-bar" id="af-bar" aria-hidden="true">
-            <i class="is-work"></i><i class="is-idle"></i><i class="is-done"></i>
-          </div>
-        </div>
-        <div class="af-registry" id="af-registry"></div>
-        <footer class="af-recent">
-          <div class="af-caption" id="af-recent-title"></div>
-          <div class="af-log" id="af-log" aria-live="off"></div>
-        </footer>`;
+        <div class="af-registry" id="af-registry"></div>`;
       const rail = document.getElementById('left-rail');
       const wrapper = rail || document.getElementById('canvas-wrapper') || document.body;
       wrapper.appendChild(panel);
     }
 
-    els.dot = document.getElementById('af-dot');
-    els.statusLine = document.getElementById('af-status-line');
-    els.bar = document.getElementById('af-bar');
-    els.barSegs = els.bar ? els.bar.querySelectorAll('i') : [];
+    els.title = document.getElementById('af-title');
+    els.count = document.getElementById('af-count');
     els.registry = document.getElementById('af-registry');
-    els.recentTitle = document.getElementById('af-recent-title');
-    els.log = document.getElementById('af-log');
-    els.heads = { work: makeGroupHead('work'), idle: makeGroupHead('idle'), done: makeGroupHead('done', true) };
     els.empty = document.createElement('div');
     els.empty.className = 'af-empty';
     els.empty.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15c3 0 3-6 6-6s3 6 6 6 3-6 6-6"/></svg>' +
-      '<b></b><span></span>';
+      '<b></b><span></span><button type="button" class="af-link" data-af-action="retry"></button>';
 
     // Event delegation survives row re-renders.
     panel.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-af-action]');
       if (!btn) return;
       const action = btn.dataset.afAction;
-      if (action === 'toggle-done') {
-        doneOpen = !doneOpen;
-        store.setItem(DONE_OPEN_KEY, doneOpen ? '1' : '0');
-        dirty = true;
-      } else if (action === 'retry') {
-        connect();
-      }
+      if (action === 'retry') connect();
     });
     els.registry.addEventListener('mouseover', (e) => {
       const row = e.target.closest('.af-row');
@@ -520,7 +469,7 @@
     const sidebar = document.getElementById('left-sidebar');
     if (sidebar) {
       sidebar.classList.toggle('is-collapsed', !visible);
-      sidebar.querySelectorAll('[data-ide-action="toggle"]').forEach((btn) => {
+      document.querySelectorAll('[data-ide-action="toggle"]').forEach((btn) => {
         btn.classList.toggle('active', visible);
         btn.setAttribute('aria-pressed', visible ? 'true' : 'false');
       });
@@ -534,17 +483,14 @@
   }
 
   function applyLanguage(t) {
-    els.recentTitle.textContent = t.recent;
-    els.heads.work.querySelector('.af-group-label').textContent = t.groupWork;
-    els.heads.idle.querySelector('.af-group-label').textContent = t.groupIdle;
-    els.heads.done.querySelector('.af-group-label').textContent = t.groupDone;
+    els.title.textContent = t.title;
+    els.empty.querySelector('.af-link').textContent = t.retry;
     els.empty.querySelector('b').textContent = t.none;
     els.empty.querySelector('span').textContent = t.noneHint;
     document.querySelectorAll('[data-ide-action="toggle"]').forEach((btn) => {
       btn.title = `${t.toggle} [G]`;
       btn.setAttribute('aria-label', t.toggle);
     });
-    lastStatusHtml = lastLogHtml = '';
   }
 
   function setText(el, v) {
@@ -614,67 +560,31 @@
 
     panel.classList.toggle('is-online', state.connected);
     panel.dataset.phase = state.globalPhase;
-    els.dot.title = state.connected
-      ? `${t.online} · ${state.transport === 'sse' ? 'LIVE' : 'DESKTOP'}`
-      : t.offlineDot;
-    els.dot.setAttribute('aria-label', els.dot.title);
 
-    // Group sessions. Counts come from the same list the user sees,
-    // so the status line can never disagree with the registry.
-    const groups = { work: [], idle: [], done: [] };
-    for (const s of state.sessions.values()) groups[phaseKey(s.status)].push(s);
-    groups.work.sort((a, b) => b.lastSeenAt - a.lastSeenAt);
-    groups.idle.sort((a, b) => b.lastSeenAt - a.lastSeenAt);
-    groups.done.sort((a, b) => b.endedAt - a.endedAt);
-    const n = { work: groups.work.length, idle: groups.idle.length, done: groups.done.length };
-    const total = n.work + n.idle + n.done;
-
-    // Status line + segmented bar.
-    let statusHtml;
-    if (!state.connected) {
-      statusHtml = `<span class="af-status-off">${escapeHtml(t.offline)}</span>` +
-        `<button type="button" class="af-link" data-af-action="retry">${escapeHtml(t.retry)}</button>`;
-    } else if (!total) {
-      statusHtml = `<span>${escapeHtml(t.none)}</span>`;
-    } else {
-      statusHtml = [['work', t.work], ['idle', t.idle], ['done', t.done]]
-        .filter(([k]) => n[k] > 0)
-        .map(([k, label]) => `<span class="af-count is-${k}"><b>${n[k]}</b> ${escapeHtml(label)}</span>`)
-        .join('<span class="af-sep">·</span>');
+    const work = [];
+    const idle = [];
+    for (const s of state.sessions.values()) {
+      const k = phaseKey(s.status);
+      if (k === 'work') work.push(s); else if (k === 'idle') idle.push(s);
     }
-    if (statusHtml !== lastStatusHtml) {
-      els.statusLine.innerHTML = statusHtml;
-      lastStatusHtml = statusHtml;
-    }
-    els.bar.classList.toggle('is-empty', !total);
-    ['work', 'idle', 'done'].forEach((k, i) => {
-      const seg = els.barSegs[i];
-      if (!seg) return;
-      const grow = String(n[k]);
-      if (seg.style.flexGrow !== grow) seg.style.flexGrow = grow;
-      seg.classList.toggle('is-zero', n[k] === 0);
-    });
+    work.sort((a, b) => b.lastSeenAt - a.lastSeenAt);
+    idle.sort((a, b) => b.lastSeenAt - a.lastSeenAt);
+    const list = work.concat(idle);
+    setText(els.count, list.length ? String(list.length) : '');
 
-    // Registry: keyed rows, reordered only when the order actually changes.
     const desired = [];
-    if (!total) {
+    if (!list.length) {
+      // Offline is said here, with the way out; there is no status bar any more.
+      const offline = !state.connected && state.transport === 'sse';
+      setText(els.empty.querySelector('b'), offline ? t.offline : t.none);
+      setText(els.empty.querySelector('span'), offline ? '' : t.noneHint);
+      els.empty.classList.toggle('is-offline', offline);
       desired.push(els.empty);
     } else {
-      for (const k of ['work', 'idle', 'done']) {
-        if (!n[k]) continue;
-        const head = els.heads[k];
-        setText(head.querySelector('.af-group-n'), String(n[k]));
-        if (k === 'done') {
-          head.classList.toggle('is-open', doneOpen);
-          head.setAttribute('aria-expanded', doneOpen ? 'true' : 'false');
-        }
-        desired.push(head);
-        if (k === 'done' && !doneOpen) continue;
-        for (const s of groups[k]) {
-          const el = rowFor(s);
-          updateRow(el, s, t, now, nowPerf);
-          desired.push(el);
-        }
+      for (const s of list) {
+        const el = rowFor(s);
+        updateRow(el, s, t, now, nowPerf);
+        desired.push(el);
       }
     }
     const cur = els.registry.children;
@@ -684,26 +594,6 @@
 
     for (const id of rowEls.keys()) {
       if (!state.sessions.has(id)) rowEls.delete(id);
-    }
-
-    // Recent events — verb first, session in its identity hue.
-    const rows = state.history.slice(0, EVENT_LIMIT).map(ev => {
-      const s = state.sessions.get(ev.sid);
-      const who = s ? s.name : (ev.sid || '');
-      const color = colorFor(ev.sid);
-      let mark, what, cls = '';
-      if (ev.kind === 'start') { mark = '+'; what = t.started; }
-      else if (ev.kind === 'done') { mark = '■'; what = t.ended; }
-      else { mark = ev.ok ? '✓' : '✕'; what = ev.tool; if (!ev.ok) cls = ' is-fault'; }
-      return `<div class="af-ev${cls}" title="${shortTime(ev.ts)}">` +
-        `<span class="af-ev-mark">${mark}</span>` +
-        `<span class="af-ev-what">${escapeHtml(what)}</span>` +
-        `<span class="af-ev-who" style="color:${color}">${escapeHtml(who)}</span></div>`;
-    });
-    const logHtml = rows.join('') || `<div class="af-ev-empty">${escapeHtml(t.logEmpty)}</div>`;
-    if (logHtml !== lastLogHtml) {
-      els.log.innerHTML = logHtml;
-      lastLogHtml = logHtml;
     }
   }
 
@@ -763,8 +653,7 @@
   function boot() {
     state.transport = transportKind();
     buildPanel();
-    const sidebar = document.getElementById('left-sidebar');
-    if (sidebar) sidebar.querySelectorAll('[data-ide-action="toggle"]').forEach((btn) => {
+    document.querySelectorAll('[data-ide-action="toggle"]').forEach((btn) => {
       btn.addEventListener('click', toggle);
     });
     connect();

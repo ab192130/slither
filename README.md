@@ -138,6 +138,7 @@ shell/
   shell.js        dil, aktiv oyun, oyun modullarının qeydiyyatı
   home.js         ana ekran: salamlama, son oynanılan oyun, bütün oyunlar
   onboarding.js   ilk açılış axını, coach mark-lar, hintOnce(key, fn)
+  appbar.js       üst panel: Ana səhifə, Agentlər [G], Geri; masaüstündə pəncərə düymələri
   audio.js        səs mühərriki
   agent-link.js   agent sidebar-ı və bridge müştərisi (heç bir oyundan asılı deyil)
 games/snake/
@@ -155,7 +156,7 @@ Qabıq ekranları müasir desktop app-lərin praktikasına əsaslanır (istinad:
   - Birinci ekranda bir cümlə və bir düymə var: **Sessiyaları tap**.
   - İkinci addım izah etmir, işi görür: tapılan sessiyaları canlı siyahı kimi göstərir.
   - Brauzerdə bridge qoşulmayıbsa `node bridge.js` əmri və **Kopyala** düyməsi çıxır. Bridge qoşulan kimi siyahı görünür.
-- **Ana ekran:** saata görə salamlama və son oynanılan oyun böyük kartda: əsl kadr, bir cümlə, statistika və **Oyna** düyməsi. Altda **Bütün oyunlar** bölməsi. Sidebar görünür qalır.
+- **Ana ekran:** saata görə salamlama və son oynanılan oyun böyük kartda: əsl kadr, bir cümlə, statistika və **Oyna** düyməsi. Altda **Bütün oyunlar** bölməsi. Solda sakit agent siyahısı: "Agentlər N", hər sətirdə nöqtə, provayder, ad, vaxt.
 - Oyun ilk dəfə seçiləndə qoşulur və qoşulu qalır. Slither-in title ekranından `Esc` ilə və ya **ANA SƏHİFƏ** bəndi ilə geri qayıdılır.
 - **Coach mark:** ana ekranda ilk dəfə işləyən agent görünəndə kiçik bir popover onun sidebar sətirinə işarə edir: kadr, bir cümlə və **Anladım** düyməsi. Bağlananda bir daha göstərilmir. Oyunların öz bir dəfəlik ipucuları üçün `ctx.onboarding.hintOnce(key, fn)` istifadə olunur.
 

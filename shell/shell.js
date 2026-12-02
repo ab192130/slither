@@ -16,7 +16,7 @@
  *   });
  *
  * Load order: storage.js → audio.js → agent-link.js → shell.js → home.js
- *             → onboarding.js → games.
+ *             → onboarding.js → appbar.js → games.
  *
  * Boot: the splash in index.html stays until fonts are ready. The first run
  * goes through onboarding (shell/onboarding.js), then the home screen
@@ -101,6 +101,7 @@
       if (Shell.home) Shell.home.hide();
       if (active === mod) {
         if (typeof mod.resume === 'function') mod.resume();
+        emit('screen', id);
         return;
       }
       if (active && typeof active.unmount === 'function') active.unmount();
@@ -113,6 +114,7 @@
         onboarding: Shell.onboarding || null
       });
       emit('game', mod.id);
+      emit('screen', mod.id);
     },
 
     // Back to the home screen. The active game is paused, not unmounted.
@@ -120,6 +122,7 @@
       if (!Shell.home) return;
       if (active && typeof active.pause === 'function') active.pause();
       Shell.home.show();
+      emit('screen', 'home');
     }
   };
 
