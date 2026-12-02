@@ -2646,3 +2646,152 @@ input:checked + .slider:before {
   .ide-panel, .agent-feed, .af-bar i, .af-meter, .af-chev, .af-row { transition: none; }
   .af-row.is-flash { animation: none; }
 }
+
+/* ===========================================================
+   SHELL LAUNCHER — one card per game. Covers the arena only;
+   the sidebar stays. Same type scale and motion as the title screen.
+   =========================================================== */
+.launcher {
+  position: absolute;
+  inset: 0;
+  z-index: 200; /* above every game modal (100) */
+  background: var(--bg-color);
+  display: flex;
+  overflow: auto;
+}
+
+.launcher.hidden { display: none; }
+
+/* A game's touch controls belong to the game, not the game list. */
+body.launcher-open #mobile-controls { display: none !important; }
+
+.launcher-frame {
+  width: 100%;
+  max-width: 1080px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 38px 46px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  animation: titleScreenFadeIn 0.45s var(--hud-ease);
+}
+
+.launcher-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.launcher-brand { display: flex; flex-direction: column; }
+
+.launcher-title {
+  font-size: 46px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+  line-height: 1.05;
+}
+
+.launcher-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 360px));
+  gap: 20px;
+  align-content: start;
+}
+
+.launcher-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  color: var(--text-secondary);
+  background: var(--surface-solid);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.2s var(--hud-ease), color 0.2s var(--hud-ease), transform 0.2s var(--hud-ease);
+}
+
+.launcher-card:focus { outline: none; }
+.launcher-card:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+
+.launcher-card.active {
+  color: var(--text-primary);
+  border-color: var(--border-hover);
+  transform: translateY(-2px);
+}
+
+.launcher-preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 22 / 12;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.launcher-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px 18px;
+}
+
+.launcher-card-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-menu);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.launcher-card-cursor {
+  color: var(--accent);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.launcher-card.active .launcher-card-cursor { opacity: 1; }
+
+.launcher-card-tagline {
+  margin: 0;
+  font-size: var(--fs-label);
+  line-height: 1.5;
+  color: var(--text-tertiary);
+}
+
+.launcher-card-play {
+  align-self: flex-start;
+  margin-top: 4px;
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.launcher-card.active .launcher-card-play { color: var(--accent); }
+
+.launcher-footer {
+  font-size: var(--fs-caption);
+  letter-spacing: 0.08em;
+  color: var(--text-tertiary);
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+@media (max-width: 640px) {
+  .launcher-frame { padding: 24px 20px; gap: 28px; }
+  .launcher-title { font-size: 32px; }
+  .launcher-grid { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launcher-frame { animation: none; }
+  .launcher-card, .launcher-card.active { transition: none; transform: none; }
+}

@@ -34,6 +34,7 @@ Minimalist Slither Experience. Təmizlənmiş (deslopped), studiya səviyyəli k
 - `A / D` və ya `← / →`: Rejim və Çətinliyi dəyişmə
 - `Enter / Space`: Başla / Təsdiq et
 - `F`: Tam Ekran rejimi
+- `Esc`: Oyunlar siyahısına (launcher) qayıt
 
 ### Tənzimləmələr (Flat Settings):
 Sekmeler yoxdur — bütün parametrlər `AUDIO / VISUAL / SYSTEM` bölüm başlıqları ilə tək bir siyahıdadır.
@@ -135,16 +136,20 @@ App bir neçə oyunu daşıyacaq. Hər oyunun ortaq istifadə etdiyi hissə **qa
 shell/
   storage.js      localStorage namespace: hub.shell.* və hub.games.<id>.*
   shell.js        dil, aktiv oyun, oyun modullarının qeydiyyatı
+  launcher.js     ilk ekran: hər oyun üçün canlı önizləməli bir kart
   audio.js        səs mühərriki
   agent-link.js   agent sidebar-ı və bridge müştərisi (heç bir oyundan asılı deyil)
 games/snake/
-  index.js        Shell.register({ id, title, mount, pause, resume, unmount })
+  index.js        Shell.register({ id, title, tagline, preview, mount, pause, resume, unmount })
+  preview.js      launcher kartı üçün kiçik, müstəqil attract animasiyası
   game.js, rivals.js, boost.js, particles.js, pickup-samples.js, codex-demo.js
 ```
 
 Oyun paylaşılan hər şeyi `mount(root, ctx)` vasitəsilə alır: `ctx = { shell, agents, storage, audio }`. Oyun localStorage-a birbaşa yazmır, `ctx.storage` istifadə edir. Köhnə `slither_*` açarları ilk açılışda bir dəfə yeni namespace-ə köçürülür və silinmir, ona görə köhnə versiyaya qayıtmaq mümkündür.
 
-Hələlik ilan oyununun DOM-u (HUD, menyular) `index.html`-dədir, launcher isə yoxdur: qeydiyyatdan keçən ilk oyun avtomatik açılır.
+App **launcher**-də açılır (sidebar görünür qalır). Oyun ilk dəfə seçiləndə qoşulur və sonra qoşulu qalır: launcher-ə qayıtmaq oyunu dayandırır, yenidən seçəndə oyun olduğu kimi açılır. Launcher-də `←/→` (və ya `A/D`) seçir, `Enter/Space` oynayır. Slither-in title ekranından launcher-ə `Esc` ilə və ya **OYUNLAR** bəndi ilə qayıdılır.
+
+Hələlik ilan oyununun DOM-u (HUD, menyular) `index.html`-dədir.
 
 ---
 
