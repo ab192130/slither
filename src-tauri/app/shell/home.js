@@ -4,10 +4,15 @@
  * The screen the app opens on (after the first-run onboarding). Covers the
  * arena only; the agent sidebar stays.
  *
- *   greeting            by time of day
- *   hero                the last played game (or the first one): real cover
- *                       frame, one sentence, its stats, Play
- *   All games           one tile per game
+ *   backdrop            the focused game's cover, full-bleed, under a
+ *                       darkening gradient (no blur)
+ *   info                title, one sentence, stats and Play, bottom-left
+ *   shelf               one tile per game; only shown with two or more games
+ *
+ * Focus model: one game is "focused" at a time (starts as the last played).
+ * Left/Right (or the gamepad d-pad) move it along the shelf, Enter / Space /
+ * the A button play it. A mouse click on another tile focuses it; a click on
+ * the focused tile plays it.
  *
  * The first time an agent session is working while home is open, a coach
  * mark points at its sidebar row (shell/onboarding.js).
@@ -19,20 +24,24 @@
 
   const STRINGS = {
     az: {
-      greet: ['Gecən xeyir', 'Sabahın xeyir', 'Günortan xeyir', 'Axşamın xeyir'],
       last: 'Son oynanılan', fresh: 'Yeni', play: 'Oyna', all: 'Bütün oyunlar',
       coachTitle: 'Bu sənin agentindir', coachOk: 'Anladım'
     },
     en: {
-      greet: ['Good night', 'Good morning', 'Good afternoon', 'Good evening'],
       last: 'Last played', fresh: 'New', play: 'Play', all: 'All games',
       coachTitle: 'This is your agent', coachOk: 'Got it'
     }
   };
 
+  const FADE_MS = 140;
+
   let root = null;
   let open = false;
   let unsubscribe = null;
+  let focusId = null;       // the focused game's id
+  let ui = null;            // nodes that change when focus moves
+  let fadeTimer = 0;
+  let padRaf = 0;
 
   function t() { return STRINGS[Shell.lang] || STRINGS.az; }
 
@@ -49,12 +58,6 @@
     s.setAttribute('aria-hidden', 'true');
     s.innerHTML = '<path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>';
     return s;
-  }
-
-  function greeting() {
-    const h = new Date().getHours();
-    const i = h < 5 ? 0 : h < 12 ? 1 : h < 18 ? 2 : h < 23 ? 3 : 0;
-    return t().greet[i];
   }
 
   // Own wording: Chromium ships no Azerbaijani data for Intl.RelativeTimeFormat
@@ -80,11 +83,15 @@
     return Math.floor(d / 365) + ' ' + w.year;
   }
 
-  function heroGame() {
+  function lastPlayedGame() {
     const games = Shell.games;
     let best = games[0];
     for (const g of games) if (Shell.lastPlayed(g.id) > Shell.lastPlayed(best.id)) best = g;
     return best;
+  }
+
+  function focusedGame() {
+    return Shell.games.find((g) => g.id === focusId) || lastPlayedGame();
   }
 
   function statsFor(mod) {
@@ -92,64 +99,122 @@
     try { return mod.stats(window.HubStorage.game(mod.id), window.AgentLink) || []; } catch (_) { return []; }
   }
 
+  // --- render --------------------------------------------------------
+
   function render() {
     root = document.getElementById('home');
     if (!root) return;
     const s = t();
-    const hero = heroGame();
-    const frame = el('div', 'home-frame');
+    const games = Shell.games;
+    const hero = focusedGame();
+    focusId = hero ? hero.id : null;
 
-    frame.append(el('h1', 'home-greet', greeting()));
+    const frame = el('div', 'home-frame');
+    ui = {};
+
+    ui.backdrop = el('img', 'home-backdrop');
+    ui.backdrop.alt = '';
+    frame.append(ui.backdrop, el('div', 'home-shade'));
 
     if (hero) {
-      const card = el('section', 'home-hero');
-      const img = el('img', 'home-hero-cover');
-      img.src = hero.cover || '';
-      img.alt = '';
-      const info = el('div', 'home-hero-info');
-      const played = Shell.lastPlayed(hero.id);
-      info.append(
-        el('div', 'home-kicker', played ? s.last + ' · ' + ago(played) : s.fresh),
-        el('h2', 'home-hero-title', hero.title),
-        el('p', 'home-hero-desc', Shell.text(hero.description))
-      );
-      const stats = statsFor(hero);
-      if (stats.length) {
-        const row = el('div', 'home-stats');
-        for (const st of stats) {
-          const cell = el('div', 'home-stat');
-          cell.append(el('b', null, String(st.value)), el('span', null, Shell.text(st.label)));
-          row.append(cell);
-        }
-        info.append(row);
-      }
-      const play = el('button', 'shell-btn home-play', s.play);
-      play.type = 'button';
-      play.append(arrow());
-      play.addEventListener('click', () => Shell.start(hero.id));
-      info.append(play);
-      card.append(img, info);
-      frame.append(card);
+      const info = el('section', 'home-info');
+      ui.info = info;
+      ui.kicker = el('div', 'home-kicker');
+      ui.title = el('h1', 'home-title');
+      ui.desc = el('p', 'home-desc');
+      ui.stats = el('div', 'home-stats');
+      ui.play = el('button', 'shell-btn home-play', s.play);
+      ui.play.type = 'button';
+      ui.play.append(arrow());
+      ui.play.addEventListener('click', () => { if (focusId) Shell.start(focusId); });
+      info.append(ui.kicker, ui.title, ui.desc, ui.stats, ui.play);
+      frame.append(info);
     }
 
-    const head = el('div', 'home-row-title', s.all);
-    head.append(el('span', null, '›'));
-    const tiles = el('div', 'home-tiles');
-    for (const g of Shell.games) {
-      const tile = el('button', 'home-tile');
-      tile.type = 'button';
-      const img = el('img');
-      img.src = g.cover || '';
-      img.alt = '';
-      const meta = el('div', 'home-tile-meta');
-      meta.append(el('span', 'home-tile-name', g.title), el('span', 'home-tile-when', ago(Shell.lastPlayed(g.id))));
-      tile.append(img, meta);
-      tile.addEventListener('click', () => Shell.start(g.id));
-      tiles.append(tile);
+    ui.tiles = new Map();
+    if (games.length > 1) {
+      const shelf = el('section', 'home-shelf');
+      shelf.append(el('h2', 'home-shelf-title', s.all));
+      const row = el('div', 'home-tiles');
+      for (const g of games) {
+        const tile = el('button', 'home-tile');
+        tile.type = 'button';
+        const img = el('img');
+        img.src = g.cover || '';
+        img.alt = '';
+        const meta = el('div', 'home-tile-meta');
+        meta.append(el('span', 'home-tile-name', g.title), el('span', 'home-tile-when', ago(Shell.lastPlayed(g.id))));
+        tile.append(img, meta);
+        tile.addEventListener('click', () => {
+          if (g.id === focusId) Shell.start(g.id);
+          else setFocus(g.id);
+        });
+        ui.tiles.set(g.id, tile);
+        row.append(tile);
+      }
+      shelf.append(row);
+      frame.append(shelf);
     }
-    frame.append(head, tiles);
+    frame.classList.toggle('has-shelf', games.length > 1);
 
     root.replaceChildren(frame);
+    paint(true);
+  }
+
+  // Fills everything that depends on the focused game. `instant` skips the
+  // short backdrop fade (first paint, language change).
+  function paint(instant) {
+    const hero = focusedGame();
+    if (!hero || !ui) return;
+    const s = t();
+
+    const swap = () => {
+      ui.backdrop.src = hero.cover || '';
+      ui.backdrop.classList.remove('is-out');
+    };
+    clearTimeout(fadeTimer);
+    if (instant || ui.backdrop.getAttribute('src') === (hero.cover || '')) {
+      swap();
+    } else {
+      ui.backdrop.classList.add('is-out');
+      fadeTimer = setTimeout(swap, FADE_MS);
+    }
+
+    const played = Shell.lastPlayed(hero.id);
+    ui.kicker.textContent = played ? s.last + ' · ' + ago(played) : s.fresh;
+    ui.title.textContent = hero.title;
+    ui.desc.textContent = Shell.text(hero.description);
+
+    ui.stats.replaceChildren();
+    const stats = statsFor(hero);
+    ui.stats.hidden = !stats.length;
+    for (const st of stats) {
+      const cell = el('div', 'home-stat');
+      cell.append(el('b', null, String(st.value)), el('span', null, Shell.text(st.label)));
+      ui.stats.append(cell);
+    }
+
+    for (const [id, tile] of ui.tiles) tile.classList.toggle('is-focus', id === hero.id);
+  }
+
+  function setFocus(id, moveDomFocus) {
+    if (!ui || id === focusId) return;
+    focusId = id;
+    paint(false);
+    const tile = ui.tiles.get(id);
+    if (tile) {
+      if (moveDomFocus) tile.focus({ preventScroll: true });
+      tile.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+
+  // dir: -1 left, +1 right. Stops at the ends (no wrap): a shelf is a row.
+  function step(dir) {
+    const games = Shell.games;
+    if (games.length < 2) return;
+    const i = games.findIndex((g) => g.id === focusId);
+    const next = games[Math.max(0, Math.min(games.length - 1, i + dir))];
+    if (next && next.id !== focusId) setFocus(next.id, true);
   }
 
   // --- coach mark: "this row is that snake" ---------------------------
@@ -162,7 +227,7 @@
     if (!working) return;
     const row = link.rowEl && link.rowEl(working.id);
     if (!row) return; // panel hidden or not rendered yet: try on the next snapshot
-    const hero = heroGame();
+    const hero = focusedGame();
     const body = (hero && Shell.text(hero.agentHint)) || '';
     ob.coach(row, {
       key: 'coach.agent',
@@ -173,40 +238,97 @@
     });
   }
 
+  // --- gamepad: d-pad / left stick moves, A plays ---------------------
+
+  const pad = { dir: 0, next: 0, a: false };
+
+  function pollPad() {
+    padRaf = 0;
+    if (!open) return;
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const now = performance.now();
+    let dir = 0;
+    let a = false;
+    for (const p of pads) {
+      if (!p) continue;
+      const x = p.axes[0] || 0;
+      if (p.buttons[14] && p.buttons[14].pressed) dir = -1;
+      else if (p.buttons[15] && p.buttons[15].pressed) dir = 1;
+      else if (x < -0.6) dir = -1;
+      else if (x > 0.6) dir = 1;
+      if (p.buttons[0] && p.buttons[0].pressed) a = true;
+    }
+    const blocked = Shell.onboarding && Shell.onboarding.open;
+    if (!blocked) {
+      if (dir !== pad.dir) { pad.dir = dir; pad.next = now + 380; if (dir) step(dir); }
+      else if (dir && now >= pad.next) { pad.next = now + 150; step(dir); }
+      if (a && !pad.a && focusId) Shell.start(focusId);
+    }
+    pad.a = a;
+    padRaf = requestAnimationFrame(pollPad);
+  }
+
+  function startPad() {
+    if (padRaf || !navigator.getGamepads) return;
+    pad.dir = 0; pad.a = true; // a button already held on arrival must not fire
+    padRaf = requestAnimationFrame(pollPad);
+  }
+
+  function stopPad() {
+    if (padRaf) cancelAnimationFrame(padRaf);
+    padRaf = 0;
+  }
+
+  // --- show / hide -----------------------------------------------------
+
   function show() {
     render();
     if (!root) return;
     open = true;
     root.classList.remove('hidden');
     document.body.classList.add('home-open');
-    const play = root.querySelector('.home-play');
-    if (play) play.focus({ preventScroll: true });
+    if (ui && ui.play) ui.play.focus({ preventScroll: true });
     if (window.AgentLink && !unsubscribe) {
       const fn = () => maybeCoach();
       window.AgentLink.on('agents.snapshot', fn);
       unsubscribe = () => window.AgentLink.off('agents.snapshot', fn);
     }
+    startPad();
     setTimeout(maybeCoach, 300); // after the sidebar has painted its rows
   }
 
   function hide() {
     if (!root) return;
     open = false;
+    clearTimeout(fadeTimer);
+    stopPad();
     root.classList.add('hidden');
     document.body.classList.remove('home-open');
     if (unsubscribe) { unsubscribe(); unsubscribe = null; }
     if (Shell.onboarding) Shell.onboarding.closeCoach();
   }
 
-  // Enter/Space on a home button must not also reach the game that click
-  // mounts (Enter on its title screen would start a run).
+  // Arrow keys move the focus. Enter/Space on a home button must not also
+  // reach the game that click mounts (Enter on its title screen would start
+  // a run).
   window.addEventListener('keydown', (e) => {
     if (!open || (Shell.onboarding && Shell.onboarding.open)) return;
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      step(e.code === 'ArrowLeft' ? -1 : 1);
+      return;
+    }
     if (e.code !== 'Enter' && e.code !== 'Space') return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    const target = root.contains(document.activeElement) ? document.activeElement : root.querySelector('.home-play');
-    if (target && typeof target.click === 'function') target.click();
+    // The focus model decides what plays, not which tile has DOM focus (a
+    // mouse click on a tile moves the model but may leave DOM focus elsewhere).
+    const a = document.activeElement;
+    const other = a && a !== document.body && root.contains(a)
+      && a !== (ui && ui.play) && !a.classList.contains('home-tile');
+    if (other) a.click();
+    else if (focusId) Shell.start(focusId);
   }, true);
 
   Shell.on('lang', () => { if (open) render(); });
