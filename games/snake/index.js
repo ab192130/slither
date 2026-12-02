@@ -12,13 +12,27 @@
   window.Shell.register({
     id: 'snake',
     title: 'Slither',
-    tagline: {
-      az: 'Zərrələri topla, divardan qaç. Agentlərin rəqib ilan kimi arenaya çıxır.',
-      en: 'Collect motes, dodge the walls. Your agents enter the arena as rival snakes.'
+    description: {
+      az: 'İşləyən hər agent sessiyası arenada öz rəngində rəqib ilandır.',
+      en: 'Every working agent session is a rival snake in its own colour.'
+    },
+    // A real frame: three agent rivals and the player (games/snake/cover.webp).
+    cover: 'games/snake/cover.webp',
+    // Coach mark on the home screen, pointing at a working session's row.
+    agentHint: {
+      az: '{name} işləyəndə Slither-də öz rəngində rəqib ilan kimi görünür.',
+      en: 'While {name} works, it shows up in Slither as a rival snake in its own colour.'
     },
 
-    preview(canvas) {
-      return window.SlitherPreview ? window.SlitherPreview(canvas) : null;
+    stats(storage, agents) {
+      const working = agents
+        ? [...agents.state.sessions.values()].filter((s) => s.status === 'active' || s.status === 'start' || s.status === 'fault').length
+        : 0;
+      return [
+        { value: Number(storage.getItem('high')) || 0, label: { az: 'Rekord', en: 'Best' } },
+        { value: working, label: { az: 'Agent arenada', en: 'Agents in arena' } },
+        { value: Number(storage.getItem('plays')) || 0, label: { az: 'Oyun', en: 'Runs' } }
+      ];
     },
 
     mount(root, ctx) {

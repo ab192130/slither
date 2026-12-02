@@ -8,25 +8,37 @@
   <!-- Premium Modern Studio Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
   
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
+  <!-- Boot splash: plain markup so it shows before any script runs. shell.js removes it. -->
+  <div id="boot" aria-hidden="true">
+    <svg viewBox="0 0 48 48"><defs><linearGradient id="boot-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#f97316"/></linearGradient></defs><path d="M36 10H18a8 8 0 0 0 0 16h12a8 8 0 0 1 0 16H12" fill="none" stroke="url(#boot-g)" stroke-width="7" stroke-linecap="round"/></svg>
+  </div>
+
+  <!-- First run: full window, above the whole app (shell/onboarding.js) -->
+  <section id="onboarding" class="shell-ui onboarding hidden" aria-label="Welcome"></section>
+
   <!-- App Wrapper -->
   <div id="game-container">
+    <!-- App bar: the window's title bar (shell/appbar.js). The desktop build has no native one. -->
+    <header id="app-bar" class="shell-ui app-bar" data-tauri-drag-region>
+      <button type="button" class="ab-btn" data-bar="home"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 3l5.5 4.5V13H2.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="ab-btn" data-ide-action="toggle" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8h2.6l1.6-4.5 3 9 1.7-4.5h4.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <span class="ab-sep" aria-hidden="true"></span>
+      <button type="button" class="ab-btn" data-bar="back"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <span class="ab-drag" data-tauri-drag-region></span>
+      <button type="button" class="ab-win" data-win="min"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <button type="button" class="ab-win" data-win="max"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <button type="button" class="ab-win ab-close" data-win="close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
+    </header>
     <div id="app-shell">
 
       <!-- IDE chrome: docked sidebar, not a floating card -->
       <aside id="left-sidebar" class="ide-sidebar">
-        <div class="ide-activity-bar" aria-label="Sidebar actions">
-          <button class="ide-activity-btn active" type="button" data-ide-action="toggle" title="NEURAL LINK [G]" aria-pressed="true">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8h2.6l1.6-4.5 3 9 1.7-4.5h4.1"/></svg>
-          </button>
-          <span class="ide-activity-spacer"></span>
-          <kbd class="ide-activity-foot" aria-hidden="true">G</kbd>
-        </div>
         <div id="left-rail" class="ide-panel"></div>
       </aside>
 
@@ -81,8 +93,8 @@
       </div>
 
       <!-- VIDEO GAME TITLE SCREEN OVERLAY -->
-      <!-- Shell launcher: built by shell/launcher.js, covers the arena only -->
-      <section id="launcher" class="launcher hidden" aria-label="Games"></section>
+      <!-- Shell home: built by shell/home.js, covers the arena only -->
+      <section id="home" class="shell-ui home hidden" aria-label="Home"></section>
 
       <div id="start-modal" class="game-modal title-screen-active">
         <div class="title-screen-container">
@@ -162,10 +174,10 @@
                 <span class="cmd-text"><span data-i18n="fullscreen">TAM EKRAN</span> [F]</span>
               </div>
 
-              <!-- 08: Back to the shell launcher -->
+              <!-- 08: Back to the shell home screen -->
               <div class="command-menu-item" data-action="games" data-index="7">
                 <span class="cmd-cursor">▸</span>
-                <span class="cmd-text"><span data-i18n="menuGames">OYUNLAR</span> [ESC]</span>
+                <span class="cmd-text"><span data-i18n="menuGames">ANA SƏHİFƏ</span> [ESC]</span>
               </div>
 
             </div>
@@ -544,7 +556,9 @@
   <script src="shell/audio.js"></script>
   <script src="shell/agent-link.js"></script>
   <script src="shell/shell.js"></script>
-  <script src="shell/launcher.js"></script>
+  <script src="shell/home.js"></script>
+  <script src="shell/onboarding.js"></script>
+  <script src="shell/appbar.js"></script>
   <!-- Games -->
   <script src="games/snake/pickup-samples.js"></script>
   <script src="games/snake/particles.js"></script>
@@ -552,7 +566,6 @@
   <script src="games/snake/rivals.js"></script>
   <script src="games/snake/game.js"></script>
   <script src="games/snake/codex-demo.js"></script>
-  <script src="games/snake/preview.js"></script>
   <script src="games/snake/index.js"></script>
 </body>
 </html>

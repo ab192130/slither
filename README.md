@@ -34,7 +34,7 @@ Minimalist Slither Experience. Təmizlənmiş (deslopped), studiya səviyyəli k
 - `A / D` və ya `← / →`: Rejim və Çətinliyi dəyişmə
 - `Enter / Space`: Başla / Təsdiq et
 - `F`: Tam Ekran rejimi
-- `Esc`: Oyunlar siyahısına (launcher) qayıt
+- `Esc`: Ana səhifəyə qayıt
 
 ### Tənzimləmələr (Flat Settings):
 Sekmeler yoxdur — bütün parametrlər `AUDIO / VISUAL / SYSTEM` bölüm başlıqları ilə tək bir siyahıdadır.
@@ -136,18 +136,31 @@ App bir neçə oyunu daşıyacaq. Hər oyunun ortaq istifadə etdiyi hissə **qa
 shell/
   storage.js      localStorage namespace: hub.shell.* və hub.games.<id>.*
   shell.js        dil, aktiv oyun, oyun modullarının qeydiyyatı
-  launcher.js     ilk ekran: hər oyun üçün canlı önizləməli bir kart
+  home.js         ana ekran: salamlama, son oynanılan oyun, bütün oyunlar
+  onboarding.js   ilk açılış axını, coach mark-lar, hintOnce(key, fn)
+  appbar.js       üst panel: Ana səhifə, Agentlər [G], Geri; masaüstündə pəncərə düymələri
   audio.js        səs mühərriki
   agent-link.js   agent sidebar-ı və bridge müştərisi (heç bir oyundan asılı deyil)
 games/snake/
-  index.js        Shell.register({ id, title, tagline, preview, mount, pause, resume, unmount })
-  preview.js      launcher kartı üçün kiçik, müstəqil attract animasiyası
+  index.js        Shell.register({ id, title, description, cover, stats, agentHint, mount, pause, resume, unmount })
+  cover.webp      ana ekran üçün oyundan əsl kadr
   game.js, rivals.js, boost.js, particles.js, pickup-samples.js, codex-demo.js
 ```
 
-Oyun paylaşılan hər şeyi `mount(root, ctx)` vasitəsilə alır: `ctx = { shell, agents, storage, audio }`. Oyun localStorage-a birbaşa yazmır, `ctx.storage` istifadə edir. Köhnə `slither_*` açarları ilk açılışda bir dəfə yeni namespace-ə köçürülür və silinmir, ona görə köhnə versiyaya qayıtmaq mümkündür.
+Oyun paylaşılan hər şeyi `mount(root, ctx)` vasitəsilə alır: `ctx = { shell, agents, storage, audio, onboarding }`. Oyun localStorage-a birbaşa yazmır, `ctx.storage` istifadə edir. Köhnə `slither_*` açarları ilk açılışda bir dəfə yeni namespace-ə köçürülür və silinmir, ona görə köhnə versiyaya qayıtmaq mümkündür.
 
-App **launcher**-də açılır (sidebar görünür qalır). Oyun ilk dəfə seçiləndə qoşulur və sonra qoşulu qalır: launcher-ə qayıtmaq oyunu dayandırır, yenidən seçəndə oyun olduğu kimi açılır. Launcher-də `←/→` (və ya `A/D`) seçir, `Enter/Space` oynayır. Slither-in title ekranından launcher-ə `Esc` ilə və ya **OYUNLAR** bəndi ilə qayıdılır.
+Qabıq ekranları müasir desktop app-lərin praktikasına əsaslanır (istinad: Magnific desktop): neytral boz fon, ağ əsas düymələr, tək şrift (Geist), adi hərflər, dekorativ etiket yoxdur. Brend amber yalnız ilk açılış işığında və loqoda istifadə olunur. Loqo hələlik müvəqqətidir.
+
+- **Splash:** yüklənmə zamanı boş pəncərə və ortada loqo.
+- **İlk açılış** (bir dəfə, bütün pəncərəni tutur, `Esc` və ya **Keç** ilə atlanır):
+  - Birinci ekranda bir cümlə və bir düymə var: **Sessiyaları tap**.
+  - İkinci addım izah etmir, işi görür: tapılan sessiyaları canlı siyahı kimi göstərir.
+  - Brauzerdə bridge qoşulmayıbsa `node bridge.js` əmri və **Kopyala** düyməsi çıxır. Bridge qoşulan kimi siyahı görünür.
+- **Ana ekran:** saata görə salamlama və son oynanılan oyun böyük kartda: əsl kadr, bir cümlə, statistika və **Oyna** düyməsi. Altda **Bütün oyunlar** bölməsi. Solda sakit agent siyahısı: "Agentlər N", hər sətirdə nöqtə, provayder, ad, vaxt.
+- Oyun ilk dəfə seçiləndə qoşulur və qoşulu qalır. Slither-in title ekranından `Esc` ilə və ya **ANA SƏHİFƏ** bəndi ilə geri qayıdılır.
+- **Coach mark:** ana ekranda ilk dəfə işləyən agent görünəndə kiçik bir popover onun sidebar sətirinə işarə edir: kadr, bir cümlə və **Anladım** düyməsi. Bağlananda bir daha göstərilmir. Oyunların öz bir dəfəlik ipucuları üçün `ctx.onboarding.hintOnce(key, fn)` istifadə olunur.
+
+"Görülüb" bayraqları `hub.shell.seen.<key>`-də saxlanır: `welcome`, `coach.agent`.
 
 Hələlik ilan oyununun DOM-u (HUD, menyular) `index.html`-dədir.
 
