@@ -26,7 +26,7 @@
  * (shell/home.js). A game is mounted the first time it is picked and stays
  * mounted: going home pauses it, picking it again shows it as it was. The
  * home screen mounts the game it focuses first, behind itself (see warm()),
- * and dissolves over it (opacity only) when a game is picked.
+ * and dips to black into it (opacity only) when a game is picked.
  *
  * Shell.backdropLive is true while the home is drawing a game's live canvas.
  * Games may skip their frames while Shell.covered and this is false.
@@ -88,6 +88,9 @@
     },
 
     backdropLive: false,
+    // True while the home goes through the door into a game (under a
+    // second): the game ignores keys so a held one cannot act mid-way.
+    entering: false,
 
     get games() { return [...games.values()]; },
     get active() { return active; },
@@ -134,9 +137,10 @@
       if (!Shell.home) return;
       // Nothing mounted yet (first screen, or after onboarding): mount the
       // game the home will focus, so its live arena can be the backdrop.
+      const fromGame = !!active && !Shell.home.open;
       if (!active) Shell.home.warmFocused();
       if (active && typeof active.pause === 'function') active.pause();
-      Shell.home.show();
+      Shell.home.show(fromGame);
       emit('screen', 'home');
     }
   };

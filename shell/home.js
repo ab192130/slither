@@ -42,12 +42,11 @@
   let ui = null;            // nodes that change when focus moves
   let fadeTimer = 0;
   let padRaf = 0;
-  let hideTimer = 0;
   let liveRaf = 0;          // live backdrop blit loop
   let liveLast = 0;
   const LIVE_MS = 1000 / 30;
-  const FADE_IN_OUT_MS = 220;
   const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 
   function t() { return STRINGS[Shell.lang] || STRINGS.az; }
 
@@ -207,15 +206,14 @@
 
   // --- live backdrop ---------------------------------------------------
   // A game may offer `liveCanvas()`: a canvas showing its real arena. The
-  // home blits it at 30 fps over the still cover, and only when agents are
-  // actually working (an empty arena is worse than the cover).
+  // home blits it at 30 fps over the still cover. The cover stays only
+  // under reduced motion, in a hidden tab, or for a game without the hook.
   function liveSource() {
     const hero = focusedGame();
     if (!hero || typeof hero.liveCanvas !== 'function' || reduced() || document.hidden) return null;
-    const link = window.AgentLink;
-    if (!link || !link.state.connected || !(link.state.agentCount > 0)) return null;
     try { return hero.liveCanvas() || null; } catch (_) { return null; }
   }
+
 
   function stopLive() {
     if (liveRaf) cancelAnimationFrame(liveRaf);
@@ -334,24 +332,97 @@
 
   // --- show / hide -----------------------------------------------------
 
-  function show() {
-    render();
-    if (!root) return;
-    open = true;
-    clearTimeout(hideTimer);
+  // --- the door: a dip to black between home and a game -------------
+  // The arena darkens to black while the leaving screen zooms toward you,
+  // holds a beat, the screen behind changes, then the black opens while the
+  // arriving screen settles into place. Timings and scales are CSS variables.
+
+  let doorTimers = [];
+
+  function doorEl() {
+    let d = document.getElementById('door');
+    if (!d) {
+      d = el('div', 'door');
+      d.id = 'door';
+      d.setAttribute('aria-hidden', 'true');
+      (document.getElementById('canvas-wrapper') || document.body).append(d);
+    }
+    return d;
+  }
+
+  function cssMs(name, fallback) {
+    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? n * (v.endsWith('ms') ? 1 : 1000) : fallback;
+  }
+
+  // dark → hold → atBlack() → open → done(). A new dip cancels a running one
+  // and continues from the current darkness.
+  function dip(kind, atBlack, done) {
+    doorTimers.forEach(clearTimeout);
+    doorTimers = [];
+    const d = doorEl();
+    const wrap = document.getElementById('canvas-wrapper');
+    const phase = (p) => { if (wrap) { if (p) wrap.dataset.door = p; else delete wrap.dataset.door; } };
+    if (reduced()) {
+      phase(null);
+      d.style.transition = 'none';
+      d.style.opacity = '0';
+      d.classList.remove('is-on');
+      atBlack();
+      if (done) done();
+      return;
+    }
+    const darkMs = cssMs('--door-' + kind + '-dark', 350);
+    const holdMs = cssMs('--door-' + kind + '-hold', 150);
+    const openMs = cssMs('--door-' + kind + '-open', 550);
+    d.classList.add('is-on');
+    phase(kind + '-dark'); // CSS zooms the leaving screen while it darkens
+    d.style.transition = 'opacity ' + darkMs + 'ms cubic-bezier(0.4, 0, 1, 1)';
+    void d.offsetWidth;
+    d.style.opacity = '1';
+    doorTimers.push(setTimeout(() => {
+      atBlack();
+      phase(kind + '-hold');
+      doorTimers.push(setTimeout(() => {
+        phase(kind + '-open'); // ...and settles the arriving one as it opens
+        d.style.transition = 'opacity ' + openMs + 'ms cubic-bezier(0, 0, 0.2, 1)';
+        d.style.opacity = '0';
+        doorTimers.push(setTimeout(() => {
+          d.classList.remove('is-on');
+          phase(null);
+          if (done) done();
+        }, openMs));
+      }, holdMs));
+    }, darkMs));
+  }
+
+  // --- show / hide -----------------------------------------------------
+
+  function reveal() {
     root.classList.remove('hidden');
-    void root.offsetWidth; // so the opacity transition starts from 0
     root.classList.add('is-visible');
     document.body.classList.add('home-open');
     if (ui && ui.play) ui.play.focus({ preventScroll: true });
+    startLive();
+  }
+
+  // fromGame: coming back from a game, through the door. Otherwise (first
+  // screen) the home simply appears.
+  function show(fromGame) {
+    render();
+    if (!root) return;
+    open = true;           // the game ignores keys from now on
+    Shell.entering = false;
     if (window.AgentLink && !unsubscribe) {
       // Agents may arrive after the home opened: the live backdrop starts then.
-      const fn = () => { maybeCoach(); if (!liveRaf) startLive(); };
+      const fn = () => { maybeCoach(); if (open && !liveRaf && !root.classList.contains('hidden')) startLive(); };
       window.AgentLink.on('agents.snapshot', fn);
       unsubscribe = () => window.AgentLink.off('agents.snapshot', fn);
     }
     startPad();
-    startLive();
+    if (fromGame) dip('back', reveal);
+    else { doorTimers.forEach(clearTimeout); doorTimers = []; reveal(); }
     setTimeout(maybeCoach, 300); // after the sidebar has painted its rows
   }
 
@@ -360,13 +431,16 @@
     open = false;
     clearTimeout(fadeTimer);
     stopPad();
-    stopLive();
-    root.classList.remove('is-visible');
-    clearTimeout(hideTimer);
-    hideTimer = setTimeout(() => root.classList.add('hidden'), reduced() ? 0 : FADE_IN_OUT_MS);
-    document.body.classList.remove('home-open');
     if (unsubscribe) { unsubscribe(); unsubscribe = null; }
     if (Shell.onboarding) Shell.onboarding.closeCoach();
+    // The game keeps ignoring keys until the black has opened onto it.
+    Shell.entering = true;
+    dip('in', () => {
+      root.classList.add('hidden');
+      root.classList.remove('is-visible');
+      document.body.classList.remove('home-open');
+      stopLive();
+    }, () => { Shell.entering = false; });
   }
 
   // Arrow keys move the focus. Enter/Space on a home button must not also

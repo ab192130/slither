@@ -3921,6 +3921,9 @@ class CyberSnakeGame {
     window.addEventListener('keydown', (e) => {
       // A shell screen (home, onboarding) covers this game: it owns the keyboard.
       if (this.shell && this.shell.covered) return;
+      // Still going through the door from the home: a held key must not act
+      // before the player has arrived.
+      if (this.shell && this.shell.entering) return;
       window.soundEngine.ensureContext();
 
       // Live game-feel tuner takes priority so sliders never steer the snake.
