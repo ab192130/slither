@@ -12,6 +12,14 @@
   window.Shell.register({
     id: 'snake',
     title: 'Slither',
+    tagline: {
+      az: 'Zərrələri topla, divardan qaç. Agentlərin rəqib ilan kimi arenaya çıxır.',
+      en: 'Collect motes, dodge the walls. Your agents enter the arena as rival snakes.'
+    },
+
+    preview(canvas) {
+      return window.SlitherPreview ? window.SlitherPreview(canvas) : null;
+    },
 
     mount(root, ctx) {
       game = new CyberSnakeGame(ctx);

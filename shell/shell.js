@@ -12,10 +12,13 @@
  *     unmount()
  *   });
  *
- * Load order: storage.js → audio.js → agent-link.js → shell.js → games.
+ * Load order: storage.js → audio.js → agent-link.js → shell.js → launcher.js → games.
  * shell.js comes after agent-link.js so the panel boots before a game mounts,
  * as it did before the shell existed.
- * The first registered game starts on DOMContentLoaded (no launcher yet).
+ *
+ * The app opens on the launcher (shell/launcher.js). A game is mounted the
+ * first time it is picked and stays mounted: going back to the launcher
+ * pauses it, picking it again shows it as it was.
  */
 (function () {
   'use strict';
@@ -37,6 +40,8 @@
   }
 
   let lang = storedLang();
+  // CSS uppercasing follows this: with lang="az", English "i" becomes "İ".
+  document.documentElement.lang = lang;
 
   const Shell = {
     LANGS,
@@ -47,6 +52,7 @@
       if (!LANGS.includes(next) || next === lang) return;
       lang = next;
       store.setItem('lang', next);
+      document.documentElement.lang = next;
       emit('lang', next);
     },
 
@@ -69,6 +75,7 @@
     start(id) {
       const mod = games.get(id);
       if (!mod) throw new Error('Shell.start: unknown game ' + id);
+      if (Shell.launcher) Shell.launcher.hide();
       if (active === mod) return;
       if (active && typeof active.unmount === 'function') active.unmount();
       active = mod;
@@ -79,13 +86,23 @@
         audio: window.soundEngine || null
       });
       emit('game', mod.id);
+    },
+
+    // Back to the game list. The active game is paused, not unmounted.
+    showLauncher() {
+      if (!Shell.launcher) return;
+      if (active && typeof active.pause === 'function') active.pause();
+      Shell.launcher.show();
     }
   };
 
   window.Shell = Shell;
 
   window.addEventListener('DOMContentLoaded', () => {
-    const first = games.keys().next().value;
-    if (first) Shell.start(first);
+    if (Shell.launcher) Shell.launcher.show();
+    else {
+      const first = games.keys().next().value;
+      if (first) Shell.start(first);
+    }
   });
 })();

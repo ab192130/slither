@@ -81,6 +81,9 @@
       </div>
 
       <!-- VIDEO GAME TITLE SCREEN OVERLAY -->
+      <!-- Shell launcher: built by shell/launcher.js, covers the arena only -->
+      <section id="launcher" class="launcher hidden" aria-label="Games"></section>
+
       <div id="start-modal" class="game-modal title-screen-active">
         <div class="title-screen-container">
           
@@ -157,6 +160,12 @@
               <div class="command-menu-item" data-action="fullscreen" data-index="6">
                 <span class="cmd-cursor">▸</span>
                 <span class="cmd-text"><span data-i18n="fullscreen">TAM EKRAN</span> [F]</span>
+              </div>
+
+              <!-- 08: Back to the shell launcher -->
+              <div class="command-menu-item" data-action="games" data-index="7">
+                <span class="cmd-cursor">▸</span>
+                <span class="cmd-text"><span data-i18n="menuGames">OYUNLAR</span> [ESC]</span>
               </div>
 
             </div>
@@ -535,6 +544,7 @@
   <script src="shell/audio.js"></script>
   <script src="shell/agent-link.js"></script>
   <script src="shell/shell.js"></script>
+  <script src="shell/launcher.js"></script>
   <!-- Games -->
   <script src="games/snake/pickup-samples.js"></script>
   <script src="games/snake/particles.js"></script>
@@ -542,6 +552,7 @@
   <script src="games/snake/rivals.js"></script>
   <script src="games/snake/game.js"></script>
   <script src="games/snake/codex-demo.js"></script>
+  <script src="games/snake/preview.js"></script>
   <script src="games/snake/index.js"></script>
 </body>
 </html>

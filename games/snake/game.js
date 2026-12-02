@@ -61,6 +61,7 @@ const I18N = {
     powerupGhost: "SPEKTRAL KEÇİD",
     close: "Bağla",
     menuStart: "BAŞLA",
+    menuGames: "OYUNLAR",
     systemOnline: "SİSTEM AKTİVDİR",
     pressToCommence: "BAŞLAMAQ ÜÇÜN [SPACE] BASIN",
     fullscreen: "TAM EKRAN",
@@ -214,6 +215,7 @@ const I18N = {
     powerupGhost: "SPECTRAL PHASE",
     close: "Dismiss",
     menuStart: "START EXPEDITION",
+    menuGames: "GAMES",
     systemOnline: "SYSTEM ONLINE",
     pressToCommence: "PRESS [SPACE] TO COMMENCE",
     fullscreen: "FULLSCREEN",
@@ -460,6 +462,8 @@ class CyberSnakeGame {
     this.shell = ctx.shell || null;
     this.agents = ctx.agents || null;
     this.store = ctx.storage || window.HubStorage.game('snake');
+    // Language changed on the launcher (or anywhere else in the shell).
+    if (this.shell) this.shell.on('lang', (l) => { if (l !== this.lang) this.setLanguage(l); });
     this.canvas = document.getElementById('game-canvas');
     this.ctx = this.canvas.getContext('2d', { alpha: false });
     this.particles = new ParticleSystem();
@@ -1221,7 +1225,7 @@ class CyberSnakeGame {
       if (t[key]) el.textContent = t[key];
     });
 
-    document.querySelectorAll('.lang-btn').forEach(btn => {
+    document.querySelectorAll('#start-modal .lang-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.lang === this.lang);
     });
 
@@ -1250,7 +1254,7 @@ class CyberSnakeGame {
 
   navigateMenu(delta) {
     window.soundEngine.playMenuMove();
-    const count = 7;
+    const count = 8;
     this.menuIndex = (this.menuIndex + delta + count) % count;
     this.updateMenuUI();
   }
@@ -1269,6 +1273,12 @@ class CyberSnakeGame {
     const newIdx = (idx + delta + this.diffsList.length) % this.diffsList.length;
     this.difficulty = this.diffsList[newIdx];
     this.updateMenuUI();
+  }
+
+  // Back to the shell's game list. Only offered on the title screen, so
+  // there is never a run to lose.
+  openLauncher() {
+    if (this.shell) this.shell.showLauncher();
   }
 
   executeMenuAction() {
@@ -1294,6 +1304,9 @@ class CyberSnakeGame {
         break;
       case 6: // FULLSCREEN
         this.toggleFullscreen();
+        break;
+      case 7: // OYUNLAR
+        this.openLauncher();
         break;
     }
   }
@@ -3893,6 +3906,8 @@ class CyberSnakeGame {
     let dirTap = null;
 
     window.addEventListener('keydown', (e) => {
+      // The launcher covers this game: it owns the keyboard until a game is picked.
+      if (this.shell && this.shell.launcher && this.shell.launcher.open) return;
       window.soundEngine.ensureContext();
 
       // Live game-feel tuner takes priority so sliders never steer the snake.
@@ -4019,6 +4034,9 @@ class CyberSnakeGame {
         } else if (e.code === 'Enter' || e.code === 'Space') {
           e.preventDefault();
           this.executeMenuAction();
+        } else if (e.code === 'Escape') {
+          e.preventDefault();
+          this.openLauncher();
         } else if (e.code === 'KeyF') {
           e.preventDefault();
           this.toggleFullscreen();
@@ -4311,7 +4329,7 @@ class CyberSnakeGame {
     });
 
     // Language pills
-    document.querySelectorAll('.lang-btn').forEach(btn => {
+    document.querySelectorAll('#start-modal .lang-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         window.soundEngine.playTactileClick();
         this.setLanguage(btn.dataset.lang);
