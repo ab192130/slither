@@ -574,10 +574,12 @@
   function updateRow(el, s, t, now, nowPerf) {
     const phase = phaseKey(s.status);
     const key = s.status === 'fault' ? 'fault' : (phase === 'work' ? 'active' : phase);
-    const cls = 'af-row is-' + key +
+    let cls = 'af-row is-' + key +
       (s.project ? ' has-project' : '') +
       (state.hoverId === s.id ? ' is-hover' : '') +
       (nowPerf < s.flashUntil ? ' is-flash' : '');
+    // A coach mark may be pointing at this row (shell/onboarding.js): keep its mark.
+    if (el.classList.contains('is-coached')) cls += ' is-coached';
     if (el.className !== cls) el.className = cls;
 
     const color = colorFor(s.id);
@@ -797,6 +799,11 @@
     shortName,
     get hoverId() { return state.hoverId; },
     setHover,
+    // The sidebar row of a session, when it is on screen (coach marks anchor to it).
+    rowEl(id) {
+      const row = rowEls.get(String(id || ''));
+      return visible && row && row.isConnected ? row : null;
+    },
     transport: state.transport,
     get url() {
       if (state.transport === 'electrobun') return 'electrobun://agent_snapshot';

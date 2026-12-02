@@ -61,7 +61,7 @@ const I18N = {
     powerupGhost: "SPEKTRAL KEÇİD",
     close: "Bağla",
     menuStart: "BAŞLA",
-    menuGames: "OYUNLAR",
+    menuGames: "ANA SƏHİFƏ",
     systemOnline: "SİSTEM AKTİVDİR",
     pressToCommence: "BAŞLAMAQ ÜÇÜN [SPACE] BASIN",
     fullscreen: "TAM EKRAN",
@@ -215,7 +215,7 @@ const I18N = {
     powerupGhost: "SPECTRAL PHASE",
     close: "Dismiss",
     menuStart: "START EXPEDITION",
-    menuGames: "GAMES",
+    menuGames: "HOME",
     systemOnline: "SYSTEM ONLINE",
     pressToCommence: "PRESS [SPACE] TO COMMENCE",
     fullscreen: "FULLSCREEN",
@@ -462,7 +462,7 @@ class CyberSnakeGame {
     this.shell = ctx.shell || null;
     this.agents = ctx.agents || null;
     this.store = ctx.storage || window.HubStorage.game('snake');
-    // Language changed on the launcher (or anywhere else in the shell).
+    // Language changed elsewhere in the shell.
     if (this.shell) this.shell.on('lang', (l) => { if (l !== this.lang) this.setLanguage(l); });
     this.canvas = document.getElementById('game-canvas');
     this.ctx = this.canvas.getContext('2d', { alpha: false });
@@ -1275,10 +1275,10 @@ class CyberSnakeGame {
     this.updateMenuUI();
   }
 
-  // Back to the shell's game list. Only offered on the title screen, so
+  // Back to the shell's home screen. Only offered on the title screen, so
   // there is never a run to lose.
-  openLauncher() {
-    if (this.shell) this.shell.showLauncher();
+  openHome() {
+    if (this.shell) this.shell.showHome();
   }
 
   executeMenuAction() {
@@ -1305,8 +1305,8 @@ class CyberSnakeGame {
       case 6: // FULLSCREEN
         this.toggleFullscreen();
         break;
-      case 7: // OYUNLAR
-        this.openLauncher();
+      case 7: // ANA SƏHİFƏ
+        this.openHome();
         break;
     }
   }
@@ -2156,6 +2156,8 @@ class CyberSnakeGame {
     window.soundEngine.startAmbient();
 
     this.state = 'PLAYING';
+    // Run count for the shell's home screen.
+    this.store.setItem('plays', String((Number(this.store.getItem('plays')) || 0) + 1));
     this.score = 0;
     this.foodEatenCount = 0;
     this.combo = 1;
@@ -3906,8 +3908,8 @@ class CyberSnakeGame {
     let dirTap = null;
 
     window.addEventListener('keydown', (e) => {
-      // The launcher covers this game: it owns the keyboard until a game is picked.
-      if (this.shell && this.shell.launcher && this.shell.launcher.open) return;
+      // A shell screen (home, onboarding) covers this game: it owns the keyboard.
+      if (this.shell && this.shell.covered) return;
       window.soundEngine.ensureContext();
 
       // Live game-feel tuner takes priority so sliders never steer the snake.
@@ -4036,7 +4038,7 @@ class CyberSnakeGame {
           this.executeMenuAction();
         } else if (e.code === 'Escape') {
           e.preventDefault();
-          this.openLauncher();
+          this.openHome();
         } else if (e.code === 'KeyF') {
           e.preventDefault();
           this.toggleFullscreen();
