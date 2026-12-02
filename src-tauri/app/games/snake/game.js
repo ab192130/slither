@@ -2893,6 +2893,17 @@ class CyberSnakeGame {
 
   loop(timestamp) {
     if (this.stopped) return; // set by the snake module's unmount()
+    // Behind the home screen: nobody sees this frame unless the home blits it
+    // as its live backdrop, and then 30 fps is enough. lastTime stays put so
+    // the skipped time is not simulated (dt is clamped below anyway).
+    const shell = this.shell;
+    if (shell && shell.covered) {
+      if (!shell.backdropLive || timestamp - (this.coveredAt || 0) < 33) {
+        requestAnimationFrame((t) => this.loop(t));
+        return;
+      }
+      this.coveredAt = timestamp;
+    }
     if (!this.lastTime) this.lastTime = timestamp;
     // A frame timestamp can predate a performance.now() reset (start, resume),
     // so clamp below zero too: negative time breaks canvas radii.
@@ -3910,6 +3921,9 @@ class CyberSnakeGame {
     window.addEventListener('keydown', (e) => {
       // A shell screen (home, onboarding) covers this game: it owns the keyboard.
       if (this.shell && this.shell.covered) return;
+      // Still going through the door from the home: a held key must not act
+      // before the player has arrived.
+      if (this.shell && this.shell.entering) return;
       window.soundEngine.ensureContext();
 
       // Live game-feel tuner takes priority so sliders never steer the snake.

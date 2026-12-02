@@ -10,6 +10,9 @@
  *     description: { az, en },   // one sentence for the home screen
  *     cover: 'games/<id>/cover.webp',  // a real frame of the game
  *     stats(storage, agents) → [{ value, label: { az, en } }],
+ *     liveCanvas() → canvas | null,  // optional: the arena, live, while the
+ *                                    // game idles; the home blits it as its
+ *                                    // backdrop. Null → the still cover.
  *     mount(rootEl, ctx),        // ctx = { shell, agents, storage, audio, onboarding }
  *     pause(), resume(),
  *     unmount()
@@ -21,7 +24,12 @@
  * Boot: the splash in index.html stays until fonts are ready. The first run
  * goes through onboarding (shell/onboarding.js), then the home screen
  * (shell/home.js). A game is mounted the first time it is picked and stays
- * mounted: going home pauses it, picking it again shows it as it was.
+ * mounted: going home pauses it, picking it again shows it as it was. The
+ * home screen mounts the game it focuses first, behind itself (see warm()),
+ * and dips to black into it (opacity only) when a game is picked.
+ *
+ * Shell.backdropLive is true while the home is drawing a game's live canvas.
+ * Games may skip their frames while Shell.covered and this is false.
  */
 (function () {
   'use strict';
@@ -79,6 +87,11 @@
       games.set(mod.id, mod);
     },
 
+    backdropLive: false,
+    // True while the home goes through the door into a game (under a
+    // second): the game ignores keys so a held one cannot act mid-way.
+    entering: false,
+
     get games() { return [...games.values()]; },
     get active() { return active; },
 
@@ -98,33 +111,52 @@
       const mod = games.get(id);
       if (!mod) throw new Error('Shell.start: unknown game ' + id);
       store.setItem('played.' + id, String(Date.now()));
-      if (Shell.home) Shell.home.hide();
       if (active === mod) {
+        if (Shell.home) Shell.home.hide();
         if (typeof mod.resume === 'function') mod.resume();
         emit('screen', id);
         return;
       }
-      if (active && typeof active.unmount === 'function') active.unmount();
-      active = mod;
-      mod.mount(document.getElementById('game-container'), {
-        shell: Shell,
-        agents: window.AgentLink || null,
-        storage: window.HubStorage.game(mod.id),
-        audio: window.soundEngine || null,
-        onboarding: Shell.onboarding || null
-      });
-      emit('game', mod.id);
+      mountGame(mod);
+      // Mounted first (synchronous, may be heavy), then the home dissolves
+      // over the ready game: the fade never stutters on a mount.
+      if (Shell.home) Shell.home.hide();
       emit('screen', mod.id);
+    },
+
+    // Mounts a game behind the home screen without opening it, so its live
+    // arena can be the home backdrop. Does nothing if a game is active.
+    warm(id) {
+      const mod = games.get(id);
+      if (!mod || active) return;
+      mountGame(mod);
     },
 
     // Back to the home screen. The active game is paused, not unmounted.
     showHome() {
       if (!Shell.home) return;
+      // Nothing mounted yet (first screen, or after onboarding): mount the
+      // game the home will focus, so its live arena can be the backdrop.
+      const fromGame = !!active && !Shell.home.open;
+      if (!active) Shell.home.warmFocused();
       if (active && typeof active.pause === 'function') active.pause();
-      Shell.home.show();
+      Shell.home.show(fromGame);
       emit('screen', 'home');
     }
   };
+
+  function mountGame(mod) {
+    if (active && typeof active.unmount === 'function') active.unmount();
+    active = mod;
+    mod.mount(document.getElementById('game-container'), {
+      shell: Shell,
+      agents: window.AgentLink || null,
+      storage: window.HubStorage.game(mod.id),
+      audio: window.soundEngine || null,
+      onboarding: Shell.onboarding || null
+    });
+    emit('game', mod.id);
+  }
 
   window.Shell = Shell;
 

@@ -40,6 +40,13 @@
       window.game = game; // kept for console debugging and the test harness
     },
 
+    // The arena canvas while the game sits on its title screen (a live arena
+    // with the real agents as rivals). Null once a run exists: a frozen run is
+    // not a backdrop.
+    liveCanvas() {
+      return game && game.state === 'START' ? document.getElementById('game-canvas') : null;
+    },
+
     pause() {
       if (game && game.state === 'PLAYING') game.togglePause();
     },
