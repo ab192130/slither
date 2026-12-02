@@ -136,7 +136,7 @@ App bir neçə oyunu daşıyacaq. Hər oyunun ortaq istifadə etdiyi hissə **qa
 shell/
   storage.js      localStorage namespace: hub.shell.* və hub.games.<id>.*
   shell.js        dil, aktiv oyun, oyun modullarının qeydiyyatı
-  home.js         ana ekran: salamlama, son oynanılan oyun, bütün oyunlar
+  home.js         ana ekran: fokuslanan oyunun tam fonu, mətn bloku, 2+ oyunda shelf, ox/gamepad naviqasiyası
   onboarding.js   ilk açılış axını, coach mark-lar, hintOnce(key, fn)
   appbar.js       üst panel: Ana səhifə, Agentlər [G], Geri; masaüstündə pəncərə düymələri
   audio.js        səs mühərriki
@@ -156,7 +156,7 @@ Qabıq ekranları müasir desktop app-lərin praktikasına əsaslanır (istinad:
   - Birinci ekranda bir cümlə və bir düymə var: **Sessiyaları tap**.
   - İkinci addım izah etmir, işi görür: tapılan sessiyaları canlı siyahı kimi göstərir.
   - Brauzerdə bridge qoşulmayıbsa `node bridge.js` əmri və **Kopyala** düyməsi çıxır. Bridge qoşulan kimi siyahı görünür.
-- **Ana ekran:** saata görə salamlama və son oynanılan oyun böyük kartda: əsl kadr, bir cümlə, statistika və **Oyna** düyməsi. Altda **Bütün oyunlar** bölməsi. Solda sakit agent siyahısı: "Agentlər N", hər sətirdə nöqtə, provayder, ad, vaxt.
+- **Ana ekran:** fokuslanan oyunun əsl kadrı bütün arena sahəsini doldurur (üstündən qaralan gradient, blur yoxdur). Sol altda başlıq, bir cümlə, statistika və **Oyna** düyməsi. İki və daha çox oyun olanda altda **Bütün oyunlar** shelf-i çıxır; tək oyunda shelf yoxdur. `←` `→` (və ya gamepad d-pad / sol çubuq) fokusu köçürür, `Enter` / `Space` (gamepad **A**) fokuslanan oyunu açır. Siçanla başqa tile-a klik fokusu köçürür, fokuslanmış tile-a klik oyunu açır. Solda sakit agent siyahısı: "Agentlər N", hər sətirdə nöqtə, provayder, ad, vaxt.
 - Oyun ilk dəfə seçiləndə qoşulur və qoşulu qalır. Slither-in title ekranından `Esc` ilə və ya **ANA SƏHİFƏ** bəndi ilə geri qayıdılır.
 - **Coach mark:** ana ekranda ilk dəfə işləyən agent görünəndə kiçik bir popover onun sidebar sətirinə işarə edir: kadr, bir cümlə və **Anladım** düyməsi. Bağlananda bir daha göstərilmir. Oyunların öz bir dəfəlik ipucuları üçün `ctx.onboarding.hintOnce(key, fn)` istifadə olunur.
 
