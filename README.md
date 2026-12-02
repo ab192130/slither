@@ -137,6 +137,7 @@ shell/
   storage.js      localStorage namespace: hub.shell.* və hub.games.<id>.*
   shell.js        dil, aktiv oyun, oyun modullarının qeydiyyatı
   launcher.js     ilk ekran: hər oyun üçün canlı önizləməli bir kart
+  onboarding.js   ilk açılış girişi və oyunlar üçün hintOnce(key, fn)
   audio.js        səs mühərriki
   agent-link.js   agent sidebar-ı və bridge müştərisi (heç bir oyundan asılı deyil)
 games/snake/
@@ -145,9 +146,17 @@ games/snake/
   game.js, rivals.js, boost.js, particles.js, pickup-samples.js, codex-demo.js
 ```
 
-Oyun paylaşılan hər şeyi `mount(root, ctx)` vasitəsilə alır: `ctx = { shell, agents, storage, audio }`. Oyun localStorage-a birbaşa yazmır, `ctx.storage` istifadə edir. Köhnə `slither_*` açarları ilk açılışda bir dəfə yeni namespace-ə köçürülür və silinmir, ona görə köhnə versiyaya qayıtmaq mümkündür.
+Oyun paylaşılan hər şeyi `mount(root, ctx)` vasitəsilə alır: `ctx = { shell, agents, storage, audio, onboarding }`. Oyun localStorage-a birbaşa yazmır, `ctx.storage` istifadə edir. Köhnə `slither_*` açarları ilk açılışda bir dəfə yeni namespace-ə köçürülür və silinmir, ona görə köhnə versiyaya qayıtmaq mümkündür.
 
 App **launcher**-də açılır (sidebar görünür qalır). Oyun ilk dəfə seçiləndə qoşulur və sonra qoşulu qalır: launcher-ə qayıtmaq oyunu dayandırır, yenidən seçəndə oyun olduğu kimi açılır. Launcher-də `←/→` (və ya `A/D`) seçir, `Enter/Space` oynayır. Slither-in title ekranından launcher-ə `Esc` ilə və ya **OYUNLAR** bəndi ilə qayıdılır.
+
+**Onboarding** iki qatdan ibarətdir. Hər ikisi bir dəfə göstərilir və atlanıla bilir:
+- **App qatı:** ilk açılışda launcher-in üstündə Agent Link haqqında bir ekran çıxır: panel, oyun, məxfilik və bridge-in canlı statusu. `Enter` və ya `Esc` ilə bağlanır. Sonra launcher-in altındakı **Agent Link nədir?** linki ilə yenidən açmaq olar.
+- **Oyun qatı:** `ctx.onboarding.hintOnce(key, fn)`. Slither-də ilk rival çıxanda sidebar-da onun sətiri iki dəfə yumşaq işıqlanır. İlanın üstünə heç nə çəkilmir. Panel gizlidirsə, ipucu sərf olunmur və növbəti rivalda yenidən cəhd edilir.
+
+Bridge qoşulmayanda sidebar-ın boş halı `node bridge.js` işlətməyi təklif edir.
+
+"Görülüb" bayraqları `hub.shell.seen.<key>`-də saxlanır. Hamısını sıfırlamaq üçün DevTools-da onları silmək kifayətdir.
 
 Hələlik ilan oyununun DOM-u (HUD, menyular) `index.html`-dədir.
 

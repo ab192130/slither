@@ -7,12 +7,13 @@
  * A game registers a module:
  *   Shell.register({
  *     id, title,
- *     mount(rootEl, ctx),   // ctx = { shell, agents, storage, audio }
+ *     mount(rootEl, ctx),   // ctx = { shell, agents, storage, audio, onboarding }
  *     pause(), resume(),
  *     unmount()
  *   });
  *
- * Load order: storage.js → audio.js → agent-link.js → shell.js → launcher.js → games.
+ * Load order: storage.js → audio.js → agent-link.js → shell.js → launcher.js
+ *             → onboarding.js → games.
  * shell.js comes after agent-link.js so the panel boots before a game mounts,
  * as it did before the shell existed.
  *
@@ -83,7 +84,8 @@
         shell: Shell,
         agents: window.AgentLink || null,
         storage: window.HubStorage.game(mod.id),
-        audio: window.soundEngine || null
+        audio: window.soundEngine || null,
+        onboarding: Shell.onboarding || null
       });
       emit('game', mod.id);
     },
@@ -99,8 +101,10 @@
   window.Shell = Shell;
 
   window.addEventListener('DOMContentLoaded', () => {
-    if (Shell.launcher) Shell.launcher.show();
-    else {
+    if (Shell.launcher) {
+      Shell.launcher.show();
+      if (Shell.onboarding) Shell.onboarding.maybeShowIntro();
+    } else {
       const first = games.keys().next().value;
       if (first) Shell.start(first);
     }

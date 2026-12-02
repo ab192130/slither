@@ -1515,6 +1515,7 @@ class CyberSnakeGame {
       if (!rival) {
         rival = this.createAgentRival(a, idx);
         this.agentRivals.push(rival);
+        this.hintFirstRival(rival);
       }
       rival.goneSince = 0;
       rival.sub = !!a.sub;
@@ -1579,6 +1580,15 @@ class CyberSnakeGame {
     }
     Object.assign(entry, { name: r.name, color: r.color, level: r.level, source: r.source || 'claude', left: false });
     return entry;
+  }
+
+  // Onboarding, game layer: the first time a rival appears, its sidebar row
+  // lights up once, so the player links this snake to that session. Nothing
+  // is drawn on the snake itself.
+  hintFirstRival(rival) {
+    const onboarding = this.shell && this.shell.onboarding;
+    if (!onboarding || !this.agents || !this.agents.pulse) return;
+    onboarding.hintOnce('snake.firstRival', () => this.agents.pulse(rival.id));
   }
 
   createAgentRival(meta, idx) {

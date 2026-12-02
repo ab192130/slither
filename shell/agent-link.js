@@ -141,6 +141,8 @@
       offline: 'Bridge bağlı deyil', retry: 'Yenidən qoş',
       none: 'Hələ agent sessiyası yoxdur',
       noneHint: 'Claude, OpenCode və ya Codex-də sessiya açanda burada görünəcək.',
+      offlineNone: 'Bridge qoşulmayıb',
+      offlineHint: 'Terminalda node bridge.js işlət. Panel özü qoşulacaq.',
       recent: 'SON HADİSƏLƏR', logEmpty: 'Hadisə yoxdur',
       started: 'başladı', ended: 'bitdi',
       tools: 'alət', faults: 'xəta',
@@ -153,6 +155,8 @@
       offline: 'Bridge offline', retry: 'Reconnect',
       none: 'No agent sessions yet',
       noneHint: 'Open a session in Claude, OpenCode or Codex and it shows up here.',
+      offlineNone: 'Bridge not connected',
+      offlineHint: 'Run node bridge.js in a terminal. The panel connects on its own.',
       recent: 'RECENT', logEmpty: 'No events yet',
       started: 'started', ended: 'finished',
       tools: 'tools', faults: 'faults',
@@ -502,6 +506,17 @@
   // Hover is shared by the sidebar (rows) and the arena (ribbons). A source
   // can only clear a hover it set, so the two never fight each other.
   let hoverSrc = null;
+
+  // One-time spotlight on a session row (onboarding: "this snake is that
+  // session"). Returns false when the panel is hidden, so the caller can
+  // try again later instead of spending the hint on nothing.
+  const pulseIds = new Set();
+  function pulse(id) {
+    if (!id || !visible || !state.sessions.has(id)) return false;
+    pulseIds.add(id);
+    dirty = true;
+    return true;
+  }
   function setHover(id, src) {
     id = id || null;
     if (!id && hoverSrc && src !== hoverSrc) return;
@@ -538,8 +553,6 @@
     els.heads.work.querySelector('.af-group-label').textContent = t.groupWork;
     els.heads.idle.querySelector('.af-group-label').textContent = t.groupIdle;
     els.heads.done.querySelector('.af-group-label').textContent = t.groupDone;
-    els.empty.querySelector('b').textContent = t.none;
-    els.empty.querySelector('span').textContent = t.noneHint;
     document.querySelectorAll('[data-ide-action="toggle"]').forEach((btn) => {
       btn.title = `${t.toggle} [G]`;
       btn.setAttribute('aria-label', t.toggle);
@@ -656,6 +669,10 @@
     // Registry: keyed rows, reordered only when the order actually changes.
     const desired = [];
     if (!total) {
+      // Offline in the browser: say how to connect, not just that it is empty.
+      const offline = !state.connected && state.transport === 'sse';
+      setText(els.empty.querySelector('b'), offline ? t.offlineNone : t.none);
+      setText(els.empty.querySelector('span'), offline ? t.offlineHint : t.noneHint);
       desired.push(els.empty);
     } else {
       for (const k of ['work', 'idle', 'done']) {
@@ -671,6 +688,13 @@
         for (const s of groups[k]) {
           const el = rowFor(s);
           updateRow(el, s, t, now, nowPerf);
+          if (pulseIds.delete(s.id)) {
+            el.classList.remove('is-intro');
+            void el.offsetWidth; // restart the animation
+            el.classList.add('is-intro');
+            setTimeout(() => el.classList.remove('is-intro'), 2400); // also ends the reduced-motion tint
+            el.scrollIntoView({ block: 'nearest' });
+          }
           desired.push(el);
         }
       }
@@ -797,6 +821,7 @@
     shortName,
     get hoverId() { return state.hoverId; },
     setHover,
+    pulse,
     transport: state.transport,
     get url() {
       if (state.transport === 'electrobun') return 'electrobun://agent_snapshot';

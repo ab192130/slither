@@ -101,9 +101,17 @@
     grid.append(...cards.map((c) => c.card));
 
     const footer = el('footer', 'launcher-footer');
-    footer.innerHTML =
+    const keys = el('span', 'launcher-keys');
+    keys.innerHTML =
       '<span class="key-hint">←/→</span> <span class="key-hint">A/D</span> ' + t().navMove +
       ' &nbsp;•&nbsp; <span class="key-hint">ENTER/SPACE</span> ' + t().navPlay;
+    footer.append(keys);
+    if (Shell.onboarding) {
+      const again = el('button', 'launcher-intro-link', Shell.onboarding.reopenLabel);
+      again.type = 'button';
+      again.addEventListener('click', () => Shell.onboarding.showIntro());
+      footer.append(again);
+    }
 
     frame.append(header, grid, footer);
     root.append(frame);
@@ -154,6 +162,10 @@
     root.classList.remove('hidden');
     document.body.classList.add('launcher-open');
     startPreviews();
+    focusCurrent();
+  }
+
+  function focusCurrent() {
     const c = cards[index];
     if (c) c.card.focus({ preventScroll: true });
   }
@@ -191,6 +203,7 @@
   Shell.launcher = {
     show,
     hide,
+    focus: focusCurrent,
     get open() { return open; }
   };
 })();
