@@ -2449,6 +2449,20 @@ input:checked + .slider:before {
 .af-empty span:empty { display: none; }
 .af-empty .af-link { display: none; justify-self: start; }
 .af-empty.is-offline .af-link { display: inline; }
+.af-link {
+  margin: 4px 0 0;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--sb-t1);
+  font: 500 var(--sb-fs-meta)/1.4 inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+.af-link:hover { background: rgba(255, 255, 255, 0.1); }
+.af-link:focus { outline: none; }
+.af-link:focus-visible { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28); }
 
 /* Narrow windows: same type sizes, less content. */
 @media (max-width: 1000px) {
