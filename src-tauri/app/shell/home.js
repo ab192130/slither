@@ -208,6 +208,8 @@
   // A game may offer `liveCanvas()`: a canvas showing its real arena. The
   // home blits it at 30 fps over the still cover. The cover stays only
   // under reduced motion, in a hidden tab, or for a game without the hook.
+  // Coming back through the door, the first frame is drawn while it is still
+  // black, so the cover never flashes before the live arena appears.
   function liveSource() {
     const hero = focusedGame();
     if (!hero || typeof hero.liveCanvas !== 'function' || reduced() || document.hidden) return null;
@@ -222,23 +224,42 @@
     if (ui && ui.live) ui.live.classList.remove('is-on');
   }
 
-  function startLive() {
+  // `immediate` is for coming back through the door: the black layer hides
+  // the work, so the first live frame is blitted and shown without a fade.
+  // Otherwise the cover would flash for the 500 ms the canvas fades in while
+  // the door is opening. Focus changes keep the soft fade.
+  function startLive(immediate) {
     stopLive();
+    liveLast = 0;
     if (!ui || !ui.live || !open || !liveSource()) return;
     const cv = ui.live;
     const ctx = cv.getContext('2d', { alpha: false });
+    const blit = (src) => {
+      const w = Math.min(src.width, 1280);
+      const h = Math.round(src.height * (w / src.width));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      ctx.drawImage(src, 0, 0, w, h);
+      Shell.backdropLive = true;
+    };
+    if (immediate) {
+      const src = liveSource();
+      if (src) {
+        blit(src);
+        cv.style.transition = 'none';
+        cv.classList.add('is-on');
+        void cv.offsetWidth; // commit opacity: 1 before restoring the fade
+        cv.style.transition = '';
+        liveLast = performance.now();
+      }
+    }
     const tick = (now) => {
       liveRaf = requestAnimationFrame(tick);
       if (now - liveLast < LIVE_MS) return;
       liveLast = now;
       const src = liveSource();
       if (!src) { stopLive(); return; }
-      const w = Math.min(src.width, 1280);
-      const h = Math.round(src.height * (w / src.width));
-      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-      ctx.drawImage(src, 0, 0, w, h);
+      blit(src);
       cv.classList.add('is-on');
-      Shell.backdropLive = true;
     };
     liveRaf = requestAnimationFrame(tick);
   }
@@ -399,12 +420,12 @@
 
   // --- show / hide -----------------------------------------------------
 
-  function reveal() {
+  function reveal(immediate) {
     root.classList.remove('hidden');
     root.classList.add('is-visible');
     document.body.classList.add('home-open');
     if (ui && ui.play) ui.play.focus({ preventScroll: true });
-    startLive();
+    startLive(immediate);
   }
 
   // fromGame: coming back from a game, through the door. Otherwise (first
@@ -421,8 +442,8 @@
       unsubscribe = () => window.AgentLink.off('agents.snapshot', fn);
     }
     startPad();
-    if (fromGame) dip('back', reveal);
-    else { doorTimers.forEach(clearTimeout); doorTimers = []; reveal(); }
+    if (fromGame) dip('back', () => reveal(true));
+    else { doorTimers.forEach(clearTimeout); doorTimers = []; reveal(false); }
     setTimeout(maybeCoach, 300); // after the sidebar has painted its rows
   }
 
