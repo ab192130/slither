@@ -70,9 +70,9 @@ class SoundEngine {
 
   loadPrefs() {
     try {
-      const profile = localStorage.getItem('slither_sound');
+      const profile = window.HubStorage.shell.getItem('sound');
       if (SOUND_PROFILES.includes(profile)) this.profile = profile;
-      const ambient = localStorage.getItem('slither_ambient');
+      const ambient = window.HubStorage.shell.getItem('ambient');
       if (ambient !== null) this.ambientChoice = ambient === '1';
     } catch (e) {}
     this.sfxEnabled = this.profile !== 'off';
@@ -81,7 +81,7 @@ class SoundEngine {
 
   savePref(key, value) {
     try {
-      localStorage.setItem(key, value);
+      window.HubStorage.shell.setItem(key, value);
     } catch (e) {}
   }
 
@@ -94,7 +94,7 @@ class SoundEngine {
     if (!SOUND_PROFILES.includes(profile)) return;
     this.profile = profile;
     this.sfxEnabled = profile !== 'off';
-    this.savePref('slither_sound', profile);
+    this.savePref('sound', profile);
     if (profile !== 'full') this.stopBoost();
     if (this.sfxGain && this.ctx) {
       this.sfxGain.gain.setTargetAtTime(this.sfxLevel(), this.ctx.currentTime, 0.05);
@@ -158,7 +158,7 @@ class SoundEngine {
   // An explicit user choice: it outlives later profile changes.
   setAmbientEnabled(val) {
     this.ambientChoice = !!val;
-    this.savePref('slither_ambient', val ? '1' : '0');
+    this.savePref('ambient', val ? '1' : '0');
     this.applyAmbient(!!val);
   }
 
@@ -302,7 +302,7 @@ class SoundEngine {
       const bytes = Uint8Array.from(atob(ogg), c => c.charCodeAt(0));
       return { gain, buffer: await this.ctx.decodeAudioData(bytes.buffer) };
     };
-    this.pickupLoad = Promise.all(Object.entries(window.PICKUP_SAMPLES).map(
+    this.pickupLoad = Promise.all(Object.entries(window.PICKUP_SAMPLES || {}).map(
       async ([type, takes]) => [type, await Promise.all(takes.map(decode))]
     ))
       .then(families => { this.pickupTakes = Object.fromEntries(families); })

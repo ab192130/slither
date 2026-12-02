@@ -530,13 +530,18 @@
   </div>
 
   <!-- Engine Scripts -->
-  <script src="pickup-samples.js"></script>
-  <script src="audio.js"></script>
-  <script src="particles.js"></script>
-  <script src="boost.js"></script>
-  <script src="agent-link.js"></script>
-  <script src="rivals.js"></script>
-  <script src="game.js"></script>
-  <script src="codex-demo.js"></script>
+  <!-- Shell: shared by every game. Order matters, see shell/shell.js. -->
+  <script src="shell/storage.js"></script>
+  <script src="shell/audio.js"></script>
+  <script src="shell/agent-link.js"></script>
+  <script src="shell/shell.js"></script>
+  <!-- Games -->
+  <script src="games/snake/pickup-samples.js"></script>
+  <script src="games/snake/particles.js"></script>
+  <script src="games/snake/boost.js"></script>
+  <script src="games/snake/rivals.js"></script>
+  <script src="games/snake/game.js"></script>
+  <script src="games/snake/codex-demo.js"></script>
+  <script src="games/snake/index.js"></script>
 </body>
 </html>
