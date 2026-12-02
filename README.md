@@ -142,8 +142,8 @@ shell/
   audio.js        səs mühərriki
   agent-link.js   agent sidebar-ı və bridge müştərisi (heç bir oyundan asılı deyil)
 games/snake/
-  index.js        Shell.register({ id, title, description, cover, stats, agentHint, mount, pause, resume, unmount })
-  cover.webp      ana ekran üçün oyundan əsl kadr
+  index.js        Shell.register({ id, title, description, cover, stats, agentHint, liveCanvas?, mount, pause, resume, unmount })
+  cover.webp      ana ekran üçün oyundan əsl kadr (canlı fon yoxdursa həmin görünür)
   game.js, rivals.js, boost.js, particles.js, pickup-samples.js, codex-demo.js
 ```
 
@@ -156,7 +156,7 @@ Qabıq ekranları müasir desktop app-lərin praktikasına əsaslanır (istinad:
   - Birinci ekranda bir cümlə və bir düymə var: **Sessiyaları tap**.
   - İkinci addım izah etmir, işi görür: tapılan sessiyaları canlı siyahı kimi göstərir.
   - Brauzerdə bridge qoşulmayıbsa `node bridge.js` əmri və **Kopyala** düyməsi çıxır. Bridge qoşulan kimi siyahı görünür.
-- **Ana ekran:** fokuslanan oyunun əsl kadrı bütün arena sahəsini doldurur (üstündən qaralan gradient, blur yoxdur). Sol altda başlıq, bir cümlə, statistika və **Oyna** düyməsi. İki və daha çox oyun olanda altda **Bütün oyunlar** shelf-i çıxır; tək oyunda shelf yoxdur. `←` `→` (və ya gamepad d-pad / sol çubuq) fokusu köçürür, `Enter` / `Space` (gamepad **A**) fokuslanan oyunu açır. Siçanla başqa tile-a klik fokusu köçürür, fokuslanmış tile-a klik oyunu açır. Solda sakit agent siyahısı: "Agentlər N", hər sətirdə nöqtə, provayder, ad, vaxt.
+- **Ana ekran:** fokuslanan oyunun əsl kadrı bütün arena sahəsini doldurur (üstündən qaralan gradient, blur yoxdur). Sol altda başlıq, bir cümlə, statistika və **Oyna** düyməsi. İki və daha çox oyun olanda altda **Bütün oyunlar** shelf-i çıxır; tək oyunda shelf yoxdur. `←` `→` (və ya gamepad d-pad / sol çubuq) fokusu köçürür, `Enter` / `Space` (gamepad **A**) fokuslanan oyunu açır. Siçanla başqa tile-a klik fokusu köçürür, fokuslanmış tile-a klik oyunu açır. Solda sakit agent siyahısı: "Agentlər N", hər sətirdə nöqtə, provayder, ad, vaxt. Agent işləyəndə fon canlıdır: oyun title ekranında öz arenasını işlədir (`liveCanvas()`), ana ekran onu 30 fps ilə cover-in üstündən göstərir; agent, bridge yoxdursa, `prefers-reduced-motion` varsa və ya tab gizlidirsə statik cover qalır. Oyuna giriş və ana ekrana qayıdış 220 ms cross-dissolve (yalnız opacity) ilə olur. Ana ekranın arxasında oyun yalnız fonu üçün çəkir (30 fps), yoxsa kadr atlayır.
 - Oyun ilk dəfə seçiləndə qoşulur və qoşulu qalır. Slither-in title ekranından `Esc` ilə və ya **ANA SƏHİFƏ** bəndi ilə geri qayıdılır.
 - **Coach mark:** ana ekranda ilk dəfə işləyən agent görünəndə kiçik bir popover onun sidebar sətirinə işarə edir: kadr, bir cümlə və **Anladım** düyməsi. Bağlananda bir daha göstərilmir. Oyunların öz bir dəfəlik ipucuları üçün `ctx.onboarding.hintOnce(key, fn)` istifadə olunur.
 

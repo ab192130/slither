@@ -42,6 +42,12 @@
   let ui = null;            // nodes that change when focus moves
   let fadeTimer = 0;
   let padRaf = 0;
+  let hideTimer = 0;
+  let liveRaf = 0;          // live backdrop blit loop
+  let liveLast = 0;
+  const LIVE_MS = 1000 / 30;
+  const FADE_IN_OUT_MS = 220;
+  const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function t() { return STRINGS[Shell.lang] || STRINGS.az; }
 
@@ -114,7 +120,8 @@
 
     ui.backdrop = el('img', 'home-backdrop');
     ui.backdrop.alt = '';
-    frame.append(ui.backdrop, el('div', 'home-shade'));
+    ui.live = el('canvas', 'home-live');
+    frame.append(ui.backdrop, ui.live, el('div', 'home-shade'));
 
     if (hero) {
       const info = el('section', 'home-info');
@@ -195,7 +202,53 @@
     }
 
     for (const [id, tile] of ui.tiles) tile.classList.toggle('is-focus', id === hero.id);
+    if (open) startLive();
   }
+
+  // --- live backdrop ---------------------------------------------------
+  // A game may offer `liveCanvas()`: a canvas showing its real arena. The
+  // home blits it at 30 fps over the still cover, and only when agents are
+  // actually working (an empty arena is worse than the cover).
+  function liveSource() {
+    const hero = focusedGame();
+    if (!hero || typeof hero.liveCanvas !== 'function' || reduced() || document.hidden) return null;
+    const link = window.AgentLink;
+    if (!link || !link.state.connected || !(link.state.agentCount > 0)) return null;
+    try { return hero.liveCanvas() || null; } catch (_) { return null; }
+  }
+
+  function stopLive() {
+    if (liveRaf) cancelAnimationFrame(liveRaf);
+    liveRaf = 0;
+    Shell.backdropLive = false;
+    if (ui && ui.live) ui.live.classList.remove('is-on');
+  }
+
+  function startLive() {
+    stopLive();
+    if (!ui || !ui.live || !open || !liveSource()) return;
+    const cv = ui.live;
+    const ctx = cv.getContext('2d', { alpha: false });
+    const tick = (now) => {
+      liveRaf = requestAnimationFrame(tick);
+      if (now - liveLast < LIVE_MS) return;
+      liveLast = now;
+      const src = liveSource();
+      if (!src) { stopLive(); return; }
+      const w = Math.min(src.width, 1280);
+      const h = Math.round(src.height * (w / src.width));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      ctx.drawImage(src, 0, 0, w, h);
+      cv.classList.add('is-on');
+      Shell.backdropLive = true;
+    };
+    liveRaf = requestAnimationFrame(tick);
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!open) return;
+    if (document.hidden) stopLive(); else startLive();
+  });
 
   function setFocus(id, moveDomFocus) {
     if (!ui || id === focusId) return;
@@ -285,15 +338,20 @@
     render();
     if (!root) return;
     open = true;
+    clearTimeout(hideTimer);
     root.classList.remove('hidden');
+    void root.offsetWidth; // so the opacity transition starts from 0
+    root.classList.add('is-visible');
     document.body.classList.add('home-open');
     if (ui && ui.play) ui.play.focus({ preventScroll: true });
     if (window.AgentLink && !unsubscribe) {
-      const fn = () => maybeCoach();
+      // Agents may arrive after the home opened: the live backdrop starts then.
+      const fn = () => { maybeCoach(); if (!liveRaf) startLive(); };
       window.AgentLink.on('agents.snapshot', fn);
       unsubscribe = () => window.AgentLink.off('agents.snapshot', fn);
     }
     startPad();
+    startLive();
     setTimeout(maybeCoach, 300); // after the sidebar has painted its rows
   }
 
@@ -302,7 +360,10 @@
     open = false;
     clearTimeout(fadeTimer);
     stopPad();
-    root.classList.add('hidden');
+    stopLive();
+    root.classList.remove('is-visible');
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => root.classList.add('hidden'), reduced() ? 0 : FADE_IN_OUT_MS);
     document.body.classList.remove('home-open');
     if (unsubscribe) { unsubscribe(); unsubscribe = null; }
     if (Shell.onboarding) Shell.onboarding.closeCoach();
@@ -336,6 +397,8 @@
   Shell.home = {
     show,
     hide,
+    // Mount the game that will be focused first, behind the home screen.
+    warmFocused() { const g = focusedGame(); if (g) Shell.warm(g.id); },
     get open() { return open; }
   };
 })();
