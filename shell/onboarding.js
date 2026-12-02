@@ -275,6 +275,17 @@
   // Seen only once the player dismisses it.
   function coach(anchor, opts) {
     if (!anchor || (opts.key && seen(opts.key))) return false;
+    // Callers re-ask on every agent snapshot: keep the open card, only follow
+    // its row (rebuilding it each time made it flash).
+    if (coachEl && opts.key && coachKey === opts.key) {
+      if (coachAnchor !== anchor) {
+        if (coachAnchor) coachAnchor.classList.remove('is-coached');
+        coachAnchor = anchor;
+        anchor.classList.add('is-coached');
+      }
+      placeCoach();
+      return true;
+    }
     closeCoach();
     coachKey = opts.key || null;
     coachAnchor = anchor;
