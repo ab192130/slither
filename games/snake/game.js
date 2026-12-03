@@ -466,6 +466,7 @@ class CyberSnakeGame {
 
     // Everything shared comes from the shell (see shell/shell.js).
     this.shell = ctx.shell || null;
+    this.root = ctx.root || document.getElementById('game-root');
     this.agents = ctx.agents || null;
     this.store = ctx.storage || window.HubStorage.game('snake');
     // Language changed elsewhere in the shell.
@@ -678,9 +679,12 @@ class CyberSnakeGame {
   }
 
   resizeCanvas() {
-    const container = document.getElementById('canvas-wrapper');
+    const container = this.root;
+    // On narrow screens the touch controls take their own band under the arena.
+    const pad = document.getElementById('mobile-controls');
+    const padH = pad && getComputedStyle(pad).display !== 'none' ? pad.offsetHeight : 0;
     const width = Math.max(240, Math.floor((container && container.clientWidth) || window.innerWidth || 800));
-    const height = Math.max(240, Math.floor((container && container.clientHeight) || window.innerHeight || 800));
+    const height = Math.max(240, Math.floor(((container && container.clientHeight) || window.innerHeight || 800) - padH));
 
     // The arena fills every pixel beside the sidebar. Cell size stays anchored
     // to the shorter side; column/row counts follow the actual aspect ratio.
@@ -2752,6 +2756,7 @@ class CyberSnakeGame {
     }
 
     setTimeout(() => {
+      if (this.stopped) return; // swapped out: its report is gone with its DOM
       this.showGameOverModal(isNewHigh);
     }, 450);
   }
@@ -2853,6 +2858,7 @@ class CyberSnakeGame {
     const duration = 700;
     const t0 = performance.now();
     const tick = (now) => {
+      if (this.stopped) return;
       const p = Math.min(1, (now - t0) / duration);
       const eased = 1 - Math.pow(1 - p, 3);
       el.textContent = this.formatNumber(Math.floor(target * eased));
@@ -3931,7 +3937,7 @@ class CyberSnakeGame {
       });
     };
     window.addEventListener('resize', refit, { signal: this.listeners.signal });
-    const arenaBox = document.getElementById('canvas-wrapper');
+    const arenaBox = this.root;
     if (arenaBox && typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(refit);
       this.resizeObserver.observe(arenaBox);
@@ -4879,6 +4885,7 @@ class CyberSnakeGame {
       }
     }
     setTimeout(() => {
+      if (this.stopped) return;
       this.resizeCanvas();
       this.draw();
     }, 150);
