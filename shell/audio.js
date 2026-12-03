@@ -335,6 +335,18 @@ class SoundEngine {
     return this.pickupLoad;
   }
 
+  // The context may only start inside a user gesture. Open it (and decode
+  // the door takes) on the first one, so the first door already has its cue.
+  armOnFirstGesture() {
+    const arm = () => {
+      window.removeEventListener('pointerdown', arm, true);
+      window.removeEventListener('keydown', arm, true);
+      if (this.isFull && this.sfxEnabled) this.ensureContext();
+    };
+    window.addEventListener('pointerdown', arm, true);
+    window.addEventListener('keydown', arm, true);
+  }
+
   loadDoorSamples() {
     if (this.doorLoad) return this.doorLoad;
     this.doorLoad = Promise.all(Object.entries(window.DOOR_SAMPLES || {}).map(async ([kind, { ogg, gain }]) => {
@@ -351,7 +363,17 @@ class SoundEngine {
   playDoor(kind) {
     if (!this.isFull || !this.sfxEnabled) return;
     this.ensureContext();
-    const cue = this.ctx && this.doorCues && this.doorCues[kind];
+    if (!this.ctx) return;
+    // First door of the session: the takes may still be decoding. Play once
+    // they are, unless that is already too late for this door.
+    if (!this.doorCues) {
+      const asked = performance.now();
+      if (this.doorLoad) this.doorLoad.then(() => {
+        if (this.doorCues && performance.now() - asked < 250) this.playDoor(kind);
+      });
+      return;
+    }
+    const cue = this.doorCues[kind];
     if (!cue) return;
     const src = this.ctx.createBufferSource();
     const g = this.ctx.createGain();
@@ -995,3 +1017,4 @@ class SoundEngine {
 }
 
 window.soundEngine = new SoundEngine();
+window.soundEngine.armOnFirstGesture();
