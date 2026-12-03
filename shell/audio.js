@@ -50,6 +50,8 @@ class SoundEngine {
     this.pickupCount = 0;
     this.crackle = null;
     this.ambientDuck = 1; // sustained dip while the boost engine is running
+    this.sceneGain = null;
+    this.sceneLevel = 1; // 0 while a shell screen (home) covers the game
 
     // Deterministic round-robin pitch variation — never random (sounds sloppy).
     this.variationCounters = {};
@@ -140,7 +142,12 @@ class SoundEngine {
       // Ambient bus
       this.ambientGain = this.ctx.createGain();
       this.ambientGain.gain.setValueAtTime(this.ambientVolume, this.ctx.currentTime);
-      this.ambientGain.connect(this.masterGain);
+      // Scene bus: the shell fades the game's bed through its doors (setScene).
+      // Kept apart from ambientGain, which the duck and boost dips own.
+      this.sceneGain = this.ctx.createGain();
+      this.sceneGain.gain.setValueAtTime(this.sceneLevel, this.ctx.currentTime);
+      this.sceneGain.connect(this.masterGain);
+      this.ambientGain.connect(this.sceneGain);
 
       this.loadPickupSamples();
     } catch (e) {
@@ -168,6 +175,23 @@ class SoundEngine {
       if (!this.isAmbientPlaying) this.startAmbient();
     } else {
       this.stopAmbient();
+    }
+  }
+
+  // The shell's doors: fade the game's ambient bed to level (0..1) over ms.
+  // The home is silent, so the bed leaves as the screen darkens and comes
+  // back only as the black opens onto the game. No cue of its own.
+  setScene(level, ms = 0, delayMs = 0) {
+    this.sceneLevel = Math.max(0, Math.min(1, level));
+    if (!this.ctx || !this.sceneGain) return;
+    const g = this.sceneGain.gain;
+    const t = this.ctx.currentTime + delayMs / 1000;
+    g.cancelScheduledValues(this.ctx.currentTime);
+    g.setValueAtTime(g.value, this.ctx.currentTime);
+    if (ms <= 0) g.setValueAtTime(this.sceneLevel, t);
+    else {
+      g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(this.sceneLevel, t + ms / 1000);
     }
   }
 
