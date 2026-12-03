@@ -15,7 +15,7 @@
  *                                    // backdrop. Null → the still cover.
  *     mount(rootEl, ctx),        // ctx = { shell, agents, storage, audio, onboarding }
  *     pause(), resume(),
- *     unmount()
+ *     unmount()               // the shell then stops all sound (audio.stopAll)
  *   });
  *
  * Load order: storage.js → audio.js → agent-link.js → shell.js → home.js
@@ -147,6 +147,8 @@
 
   function mountGame(mod) {
     if (active && typeof active.unmount === 'function') active.unmount();
+    // Whatever the leaving game kept playing must not run under the next one.
+    if (active && window.soundEngine) window.soundEngine.stopAll();
     active = mod;
     mod.mount(document.getElementById('game-container'), {
       shell: Shell,

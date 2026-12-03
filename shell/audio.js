@@ -179,6 +179,14 @@ class SoundEngine {
     }
   }
 
+  // A game is leaving: silence everything it left running (the ambient bed,
+  // the boost engine, the combo swell). The scene level stays with the door.
+  stopAll() {
+    if (this.boostLoop) this.stopBoost(0.05);
+    this.stopAmbient();
+    this.setComboIntensity(0);
+  }
+
   // The shell's doors: fade the game's ambient bed to level (0..1) over ms.
   // The home is silent, so the bed leaves as the screen darkens and comes
   // back only as the black opens onto the game. No cue of its own.
