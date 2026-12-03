@@ -18,8 +18,8 @@
   if (tauri) document.body.classList.add('is-desktop');
 
   const STRINGS = {
-    az: { home: 'Ana səhifə', agents: 'Agentlər', back: 'Geri', min: 'Kiçilt', max: 'Böyüt', close: 'Bağla' },
-    en: { home: 'Home', agents: 'Agents', back: 'Back', min: 'Minimize', max: 'Maximize', close: 'Close' }
+    az: { home: 'Ana səhifə', agents: 'Agentlər', settings: 'Ayarlar', back: 'Geri', min: 'Kiçilt', max: 'Böyüt', close: 'Bağla' },
+    en: { home: 'Home', agents: 'Agents', settings: 'Settings', back: 'Back', min: 'Minimize', max: 'Maximize', close: 'Close' }
   };
 
   function label() {
@@ -30,6 +30,7 @@
     };
     set('[data-bar="home"]', t.home);
     set('[data-ide-action="toggle"]', t.agents + ' [G]');
+    set('[data-bar="settings"]', t.settings);
     set('[data-bar="back"]', t.back);
     set('[data-win="min"]', t.min);
     set('[data-win="max"]', t.max);
@@ -38,9 +39,13 @@
 
   function sync() {
     const homeOpen = !!(Shell.home && Shell.home.open);
-    bar.querySelector('[data-bar="home"]').classList.toggle('on', homeOpen);
-    // Back goes home from a game, and from home back into the game left open.
-    bar.querySelector('[data-bar="back"]').disabled = homeOpen && !Shell.active;
+    const settingsOpen = !!(Shell.settings && Shell.settings.open);
+    bar.querySelector('[data-bar="home"]').classList.toggle('on', homeOpen && !settingsOpen);
+    const gear = bar.querySelector('[data-bar="settings"]');
+    if (gear) gear.classList.toggle('on', settingsOpen);
+    // Back closes settings; goes home from a game, and from home back into
+    // the game left open.
+    bar.querySelector('[data-bar="back"]').disabled = !settingsOpen && homeOpen && !Shell.active;
   }
 
   function win(cmd) {
@@ -52,8 +57,10 @@
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
     if (b.dataset.bar === 'home') Shell.showHome();
+    else if (b.dataset.bar === 'settings') { if (Shell.settings) Shell.settings.toggle(); }
     else if (b.dataset.bar === 'back') {
-      if (Shell.home && Shell.home.open && Shell.active) Shell.start(Shell.active.id);
+      if (Shell.settings && Shell.settings.open) Shell.settings.hide();
+      else if (Shell.home && Shell.home.open && Shell.active) Shell.start(Shell.active.id);
       else Shell.showHome();
     } else if (b.dataset.win === 'min') win('minimize');
     else if (b.dataset.win === 'max') win('toggle_maximize');

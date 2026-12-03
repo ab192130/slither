@@ -76,6 +76,12 @@ class SoundEngine {
       if (SOUND_PROFILES.includes(profile)) this.profile = profile;
       const ambient = window.HubStorage.shell.getItem('ambient');
       if (ambient !== null) this.ambientChoice = ambient === '1';
+      const level = (key, fallback) => {
+        const v = Number(window.HubStorage.shell.getItem(key));
+        return window.HubStorage.shell.getItem(key) !== null && v >= 0 && v <= 1 ? v : fallback;
+      };
+      this.masterVolume = level('volume.master', this.masterVolume);
+      this.sfxVolume = level('volume.sfx', this.sfxVolume);
     } catch (e) {}
     this.sfxEnabled = this.profile !== 'off';
     this.ambientEnabled = this.ambientChoice ?? this.isFull;
@@ -90,6 +96,24 @@ class SoundEngine {
   sfxLevel() {
     if (!this.sfxEnabled) return 0;
     return this.sfxVolume * (this.isQuiet ? QUIET_TRIM : 1);
+  }
+
+  // The settings screen's sliders (0..1). Defaults stay 0.65 / 0.75: the
+  // door cues and pickups were levelled against them.
+  setMasterVolume(v) {
+    this.masterVolume = Math.max(0, Math.min(1, v));
+    this.savePref('volume.master', String(this.masterVolume));
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this.masterVolume, this.ctx.currentTime, 0.03);
+    }
+  }
+
+  setSfxVolume(v) {
+    this.sfxVolume = Math.max(0, Math.min(1, v));
+    this.savePref('volume.sfx', String(this.sfxVolume));
+    if (this.sfxGain && this.ctx) {
+      this.sfxGain.gain.setTargetAtTime(this.sfxLevel(), this.ctx.currentTime, 0.03);
+    }
   }
 
   setProfile(profile) {

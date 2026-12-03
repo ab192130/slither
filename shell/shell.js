@@ -21,7 +21,7 @@
  *   });
  *
  * Load order: storage.js → audio.js → agent-link.js → shell.js → home.js
- *             → onboarding.js → appbar.js → games.
+ *             → onboarding.js → settings.js → appbar.js → games.
  *
  * Boot: the splash in index.html stays until fonts are ready. The first run
  * goes through onboarding (shell/onboarding.js), then the home screen
@@ -56,6 +56,28 @@
   // CSS uppercasing follows this: with lang="az", English "i" becomes "İ".
   document.documentElement.lang = lang;
 
+  // Motion: 'system' follows the OS setting, 'reduce' and 'full' override it.
+  // The effective value lands on <html data-motion>, which every stylesheet
+  // reads in place of @media (prefers-reduced-motion).
+  const MOTIONS = ['system', 'reduce', 'full'];
+  const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let motion = MOTIONS.includes(store.getItem('motion')) ? store.getItem('motion') : 'system';
+  const reducedNow = () => motion === 'reduce' || (motion === 'system' && !!(motionQuery && motionQuery.matches));
+  function applyMotion() {
+    document.documentElement.dataset.motion = reducedNow() ? 'reduce' : 'full';
+  }
+  applyMotion();
+  if (motionQuery && motionQuery.addEventListener) {
+    motionQuery.addEventListener('change', () => {
+      if (motion !== 'system') return;
+      applyMotion();
+      emit('motion', reducedNow());
+    });
+  }
+
+  // Impact effects (shake, flashes, bursts): one switch for every game.
+  let impact = store.getItem('impact') !== '0';
+
   const Shell = {
     LANGS,
     storage: store,
@@ -69,12 +91,37 @@
       emit('lang', next);
     },
 
+    MOTIONS,
+    get motion() { return motion; },
+    get reducedMotion() { return reducedNow(); },
+    setMotion(next) {
+      if (!MOTIONS.includes(next) || next === motion) return;
+      motion = next;
+      store.setItem('motion', next);
+      applyMotion();
+      emit('motion', reducedNow());
+    },
+
+    get impact() { return impact; },
+    // True once the player (or a game migrating its own old value) chose.
+    get impactChosen() { return store.getItem('impact') !== null; },
+    setImpact(on) {
+      on = !!on;
+      store.setItem('impact', on ? '1' : '0');
+      if (on === impact) return;
+      impact = on;
+      emit('impact', on);
+    },
+
     // Picks a string for the current language from { az, en } (or a plain string).
     text(value) {
       if (!value) return '';
       if (typeof value === 'string') return value;
       return value[lang] || value.az || value.en || '';
     },
+
+    // For shell modules (settings, home) to announce screen changes.
+    emit,
 
     on(type, fn) {
       if (!listeners.has(type)) listeners.set(type, new Set());
@@ -106,7 +153,8 @@
     // True while a shell screen (home, onboarding) covers the game: games
     // ignore the keyboard then.
     get covered() {
-      return !!((Shell.home && Shell.home.open) || (Shell.onboarding && Shell.onboarding.open));
+      return !!((Shell.home && Shell.home.open) || (Shell.onboarding && Shell.onboarding.open)
+        || (Shell.settings && Shell.settings.open));
     },
 
     start(id) {
@@ -137,6 +185,7 @@
     // Back to the home screen. The active game is paused, not unmounted.
     showHome() {
       if (!Shell.home) return;
+      if (Shell.settings && Shell.settings.open) Shell.settings.hide(false);
       // Nothing mounted yet (first screen, or after onboarding): mount the
       // game the home will focus, so its live arena can be the backdrop.
       const fromGame = !!active && !Shell.home.open;

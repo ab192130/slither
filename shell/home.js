@@ -45,7 +45,7 @@
   let liveRaf = 0;          // live backdrop blit loop
   let liveLast = 0;
   const LIVE_MS = 1000 / 30;
-  const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = () => Shell.reducedMotion; // the hub's motion setting (shell.js)
 
 
   function t() { return STRINGS[Shell.lang] || STRINGS.az; }
@@ -482,7 +482,7 @@
   // reach the game that click mounts (Enter on its title screen would start
   // a run).
   window.addEventListener('keydown', (e) => {
-    if (!open || (Shell.onboarding && Shell.onboarding.open)) return;
+    if (!open || (Shell.onboarding && Shell.onboarding.open) || (Shell.settings && Shell.settings.open)) return;
     if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
       e.preventDefault();
       e.stopImmediatePropagation();

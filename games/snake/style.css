@@ -325,14 +325,14 @@
   .pw-time { display: none; } /* the ring already carries the countdown */
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .powerup-chip,
-  #hud.is-entering { animation: none; }
-  #hud.is-exiting,
-  .meter-fill,
-  .gauge-fill,
-  .hud-value--ghost { transition-duration: 1ms; }
-}
+/* Reduced motion: <html data-motion> (shell/shell.js), not the media query, so the hub setting can override the OS. */
+:root[data-motion="reduce"] .powerup-chip,
+:root[data-motion="reduce"] #hud.is-entering { animation: none; }
+:root[data-motion="reduce"] #hud.is-exiting,
+:root[data-motion="reduce"] .meter-fill,
+:root[data-motion="reduce"] .gauge-fill,
+:root[data-motion="reduce"] .hud-value--ghost { transition-duration: 1ms; }
+
 
 /* SEAMLESS IN-CANVAS MODALS */
 .game-modal {
@@ -2187,4 +2187,5 @@ input:checked + .slider:before {
 
 /* The shell's screens own the window: no touch controls over them. */
 body.home-open #mobile-controls,
-body.ob-open #mobile-controls { display: none !important; }
+body.ob-open #mobile-controls,
+body.settings-open #mobile-controls { display: none !important; }
