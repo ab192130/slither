@@ -8,6 +8,7 @@
   'use strict';
 
   let game = null;
+  let pausedByShell = false; // set by pause(), read by resume()
 
   window.Shell.register({
     id: 'snake',
@@ -47,12 +48,16 @@
       return game && game.state === 'START' ? document.getElementById('game-canvas') : null;
     },
 
+    // The shell resumes only a pause it made itself: a run the player paused
+    // before going Home comes back still paused, on its pause menu.
     pause() {
-      if (game && game.state === 'PLAYING') game.togglePause(true);
+      pausedByShell = !!game && game.state === 'PLAYING';
+      if (pausedByShell) game.togglePause(true);
     },
 
     resume() {
-      if (game && game.state === 'PAUSED') game.togglePause(true);
+      if (pausedByShell && game && game.state === 'PAUSED') game.togglePause(true);
+      pausedByShell = false;
     },
 
     // Stops the frame loop only. Window listeners stay bound; a full
@@ -60,6 +65,7 @@
     unmount() {
       if (!game) return;
       game.stopped = true;
+      pausedByShell = false;
       game = null;
       window.game = null;
     }
