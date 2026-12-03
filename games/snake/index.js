@@ -2,13 +2,15 @@
  * SLITHER — game module
  * ------------------------------------------------------------------
  * Plugs the snake game into the shell (shell/shell.js). Its DOM (HUD,
- * menus, reports) still lives in index.html; moving it here comes later.
+ * menus, reports) is games/snake/view.js, built into the shell's game root
+ * on mount and removed on unmount.
  */
 (function () {
   'use strict';
 
   let game = null;
   let pausedByShell = false; // set by pause(), read by resume()
+  let mountedRoot = null;     // the shell's game root while mounted
 
   window.Shell.register({
     id: 'snake',
@@ -37,7 +39,9 @@
     },
 
     mount(root, ctx) {
-      game = new CyberSnakeGame(ctx);
+      root.innerHTML = window.SNAKE_VIEW;
+      mountedRoot = root;
+      game = new CyberSnakeGame(Object.assign({ root }, ctx));
       window.game = game; // kept for console debugging and the test harness
     },
 
@@ -65,6 +69,8 @@
     unmount() {
       if (!game) return;
       game.teardown();
+      if (mountedRoot) mountedRoot.replaceChildren();
+      mountedRoot = null;
       pausedByShell = false;
       game = null;
       window.game = null;
