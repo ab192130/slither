@@ -385,7 +385,12 @@
     const d = doorEl();
     const wrap = document.getElementById('canvas-wrapper');
     const phase = (p) => { if (wrap) { if (p) wrap.dataset.door = p; else delete wrap.dataset.door; } };
+    // The game's ambient bed follows the door: out as 'back' darkens, in as
+    // 'in' opens. The home itself is silent.
+    const audio = window.soundEngine;
+    const toGame = kind === 'in';
     if (reduced()) {
+      if (audio) audio.setScene(toGame ? 1 : 0);
       phase(null);
       d.style.transition = 'none';
       d.style.opacity = '0';
@@ -397,6 +402,10 @@
     const darkMs = cssMs('--door-' + kind + '-dark', 350);
     const holdMs = cssMs('--door-' + kind + '-hold', 150);
     const openMs = cssMs('--door-' + kind + '-open', 550);
+    if (audio) {
+      if (toGame) audio.setScene(1, openMs, darkMs + holdMs);
+      else audio.setScene(0, darkMs);
+    }
     d.classList.add('is-on');
     phase(kind + '-dark'); // CSS zooms the leaving screen while it darkens
     d.style.transition = 'opacity ' + darkMs + 'ms cubic-bezier(0.4, 0, 1, 1)';
@@ -443,7 +452,11 @@
     }
     startPad();
     if (fromGame) dip('back', () => reveal(true));
-    else { doorTimers.forEach(clearTimeout); doorTimers = []; reveal(false); }
+    else {
+      doorTimers.forEach(clearTimeout); doorTimers = [];
+      if (window.soundEngine) window.soundEngine.setScene(0);
+      reveal(false);
+    }
     setTimeout(maybeCoach, 300); // after the sidebar has painted its rows
   }
 

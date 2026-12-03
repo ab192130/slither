@@ -2437,20 +2437,21 @@ class CyberSnakeGame {
     this.setTurbo(false);
   }
 
-  togglePause() {
+  // silent: the shell pauses/resumes through its door, which owns the mix.
+  togglePause(silent = false) {
     if (this.state === 'PLAYING') {
       this.state = 'PAUSED';
       this.boost.reset();
       this.boostHoldOwner = null;
       this.pauseMenuIndex = 0;
-      window.soundEngine.playMenuSelect();
+      if (!silent) window.soundEngine.playMenuSelect();
       this.setHudVisible(false); // the pause report owns the frame now
       const modal = document.getElementById('pause-modal');
       if (modal) modal.classList.remove('hidden');
       this.updatePauseMenuUI();
     } else if (this.state === 'PAUSED') {
       this.state = 'PLAYING';
-      window.soundEngine.playTactileClick();
+      if (!silent) window.soundEngine.playTactileClick();
       const modal = document.getElementById('pause-modal');
       if (modal) modal.classList.add('hidden');
       this.setHudVisible(true);

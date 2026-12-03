@@ -48,11 +48,11 @@
     },
 
     pause() {
-      if (game && game.state === 'PLAYING') game.togglePause();
+      if (game && game.state === 'PLAYING') game.togglePause(true);
     },
 
     resume() {
-      if (game && game.state === 'PAUSED') game.togglePause();
+      if (game && game.state === 'PAUSED') game.togglePause(true);
     },
 
     // Stops the frame loop only. Window listeners stay bound; a full
