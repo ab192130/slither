@@ -2756,6 +2756,7 @@ class CyberSnakeGame {
     }
 
     setTimeout(() => {
+      if (this.stopped) return; // swapped out: its report is gone with its DOM
       this.showGameOverModal(isNewHigh);
     }, 450);
   }
@@ -2857,6 +2858,7 @@ class CyberSnakeGame {
     const duration = 700;
     const t0 = performance.now();
     const tick = (now) => {
+      if (this.stopped) return;
       const p = Math.min(1, (now - t0) / duration);
       const eased = 1 - Math.pow(1 - p, 3);
       el.textContent = this.formatNumber(Math.floor(target * eased));
@@ -4883,6 +4885,7 @@ class CyberSnakeGame {
       }
     }
     setTimeout(() => {
+      if (this.stopped) return;
       this.resizeCanvas();
       this.draw();
     }, 150);
