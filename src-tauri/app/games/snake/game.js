@@ -458,6 +458,12 @@ function fillPickupText(text, type) {
 
 class CyberSnakeGame {
   constructor(ctx = {}) {
+    // Every DOM listener this game binds carries this signal, and every agent
+    // subscription lands in linkOffs: teardown() removes them all at once.
+    this.listeners = new AbortController();
+    this.linkOffs = [];
+    this.resizeObserver = null;
+
     // Everything shared comes from the shell (see shell/shell.js).
     this.shell = ctx.shell || null;
     this.agents = ctx.agents || null;
@@ -737,7 +743,7 @@ class CyberSnakeGame {
       mql.addEventListener('change', (e) => {
         this.reducedMotion = e.matches;
         this.updateMotionScale();
-      });
+      }, { signal: this.listeners.signal });
     }
   }
 
@@ -1174,9 +1180,9 @@ class CyberSnakeGame {
         const label = document.getElementById(`val-${key}`);
         if (label) label.textContent = val.toFixed(2);
         this.saveStorage();
-      });
+      }, { signal: this.listeners.signal });
       // Release focus only after the drag ends, not on every input tick.
-      slider.addEventListener('change', (e) => e.target.blur());
+      slider.addEventListener('change', (e) => e.target.blur(), { signal: this.listeners.signal });
     }
     const reset = document.getElementById('tune-reset');
     if (reset) reset.addEventListener('click', () => {
@@ -1184,12 +1190,12 @@ class CyberSnakeGame {
       this.syncTuningUI();
       this.saveStorage();
       window.soundEngine.playTactileClick();
-    });
+    }, { signal: this.listeners.signal });
     const close = document.getElementById('tune-close');
     if (close) close.addEventListener('click', () => {
       const p = document.getElementById('tuning-panel');
       if (p) p.classList.add('hidden');
-    });
+    }, { signal: this.listeners.signal });
     this.syncTuningUI();
   }
 
@@ -1336,8 +1342,12 @@ class CyberSnakeGame {
   // --- CLAUDE CODE AGENT LINK (read-only local telemetry) ---
 
   initAgentLink() {
-    const link = this.agents;
-    if (!link || this.agentLinkBound) return;
+    const agents = this.agents;
+    if (!agents || this.agentLinkBound) return;
+    // Every subscription is kept, so teardown() can drop them all.
+    const link = Object.assign(Object.create(agents), {
+      on: (type, fn) => { const off = agents.on(type, fn); this.linkOffs.push(off); return off; }
+    });
     this.agentLinkBound = true;
 
     // A completed tool call becomes a collectable signal mote in the arena.
@@ -1384,10 +1394,10 @@ class CyberSnakeGame {
     // Deep-work guard: while the window is unfocused, beats are queued and
     // replayed as ONE summary when the user comes back. No background sound.
     this.pendingBeats = [];
-    window.addEventListener('focus', () => this.flushAgentBeats());
+    window.addEventListener('focus', () => this.flushAgentBeats(), { signal: this.listeners.signal });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) this.flushAgentBeats();
-    });
+    }, { signal: this.listeners.signal });
 
     // Reverse link: pointing at a ribbon in the arena lights up its sidebar row.
     const canvas = this.canvas;
@@ -1405,10 +1415,10 @@ class CyberSnakeGame {
         }
       }
       link.setHover(hit, 'arena');
-    });
+    }, { signal: this.listeners.signal });
     canvas.addEventListener('mouseleave', () => {
       if (link.setHover) link.setHover(null, 'arena');
-    });
+    }, { signal: this.listeners.signal });
 
     // Agent throughput trickles into turbo. Busy agent = faster snake.
     link.on('usage', (e) => {
@@ -3895,6 +3905,17 @@ class CyberSnakeGame {
     this.draw();
   }
 
+  // The shell is swapping this game out: stop the frame loop and drop every
+  // listener, observer and agent subscription it holds.
+  teardown() {
+    this.stopped = true;
+    this.listeners.abort();
+    if (this.resizeObserver) this.resizeObserver.disconnect();
+    this.resizeObserver = null;
+    this.linkOffs.forEach(off => off());
+    this.linkOffs = [];
+  }
+
   bindEvents() {
     // The arena follows its own box, not just the window: collapsing the
     // sidebar (G) or any layout change refits the grid. Coalesced per frame.
@@ -3909,10 +3930,11 @@ class CyberSnakeGame {
         this.draw();
       });
     };
-    window.addEventListener('resize', refit);
+    window.addEventListener('resize', refit, { signal: this.listeners.signal });
     const arenaBox = document.getElementById('canvas-wrapper');
     if (arenaBox && typeof ResizeObserver !== 'undefined') {
-      new ResizeObserver(refit).observe(arenaBox);
+      this.resizeObserver = new ResizeObserver(refit);
+      this.resizeObserver.observe(arenaBox);
     }
 
     // First tap of a possible same-direction double-tap. Only a fresh keydown
@@ -4112,18 +4134,18 @@ class CyberSnakeGame {
         e.preventDefault();
         this.toggleFullscreen();
       }
-    });
+    }, { signal: this.listeners.signal });
 
     window.addEventListener('keyup', (e) => {
       if (e.code === 'Space') this.setTurboSource('space', false);
       else if (TAP_DIRS[e.code]) this.setTurboSource(`arrow:${e.code}`, false);
-    });
+    }, { signal: this.listeners.signal });
 
     // The keyup is lost when focus leaves mid-hold: let go for the player.
-    window.addEventListener('blur', () => this.releaseTurbo());
+    window.addEventListener('blur', () => this.releaseTurbo(), { signal: this.listeners.signal });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.releaseTurbo();
-    });
+    }, { signal: this.listeners.signal });
 
     // Touch swipe
     let touchStartX = 0;
@@ -4134,7 +4156,7 @@ class CyberSnakeGame {
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
       }
-    }, { passive: true });
+    }, { passive: true, signal: this.listeners.signal });
 
     this.canvas.addEventListener('touchend', (e) => {
       if (e.changedTouches.length === 1) {
@@ -4148,7 +4170,7 @@ class CyberSnakeGame {
           if (Math.abs(dy) > threshold) this.handleInput(0, dy > 0 ? 1 : -1);
         }
       }
-    }, { passive: true });
+    }, { passive: true, signal: this.listeners.signal });
 
     // Touch D-Pad buttons
     const bindTouchButton = (id, dx, dy) => {
@@ -4158,12 +4180,12 @@ class CyberSnakeGame {
         e.preventDefault();
         window.soundEngine.ensureContext();
         this.handleInput(dx, dy);
-      });
+      }, { signal: this.listeners.signal });
       btn.addEventListener('mousedown', (e) => {
         e.preventDefault();
         window.soundEngine.ensureContext();
         this.handleInput(dx, dy);
-      });
+      }, { signal: this.listeners.signal });
     };
 
     bindTouchButton('btn-up', 0, -1);
@@ -4185,18 +4207,18 @@ class CyberSnakeGame {
         pressed = false;
         this.setTurboSource('touch', false);
       };
-      boostBtn.addEventListener('touchstart', down);
-      boostBtn.addEventListener('mousedown', down);
-      boostBtn.addEventListener('touchend', (e) => { e.preventDefault(); up(); });
-      boostBtn.addEventListener('touchcancel', up);
-      boostBtn.addEventListener('mouseleave', up);
-      window.addEventListener('mouseup', up);
+      boostBtn.addEventListener('touchstart', down, { signal: this.listeners.signal });
+      boostBtn.addEventListener('mousedown', down, { signal: this.listeners.signal });
+      boostBtn.addEventListener('touchend', (e) => { e.preventDefault(); up(); }, { signal: this.listeners.signal });
+      boostBtn.addEventListener('touchcancel', up, { signal: this.listeners.signal });
+      boostBtn.addEventListener('mouseleave', up, { signal: this.listeners.signal });
+      window.addEventListener('mouseup', up, { signal: this.listeners.signal });
     }
 
     // UI Buttons (Safely bound)
     const safeBind = (id, event, handler) => {
       const el = document.getElementById(id);
-      if (el) el.addEventListener(event, handler);
+      if (el) el.addEventListener(event, handler, { signal: this.listeners.signal });
     };
 
     safeBind('btn-start-game', 'click', () => this.startGame());
@@ -4212,11 +4234,11 @@ class CyberSnakeGame {
           window.soundEngine.playMenuMove();
           this.updateGameOverUI();
         }
-      });
+      }, { signal: this.listeners.signal });
       item.addEventListener('click', () => {
         this.gameOverMenuIndex = idx;
         this.executeGameOverAction();
-      });
+      }, { signal: this.listeners.signal });
     });
 
     // Entity Archive list (delegated for dynamically built rows)
@@ -4231,13 +4253,13 @@ class CyberSnakeGame {
           window.soundEngine.playMenuMove();
           this.updateCodexUI();
         }
-      });
+      }, { signal: this.listeners.signal });
       codexList.addEventListener('click', (e) => {
         const row = e.target.closest ? e.target.closest('.archive-row') : null;
         if (!row) return;
         this.codexIndex = Number(row.dataset.codexIndex);
         this.updateCodexUI();
-      });
+      }, { signal: this.listeners.signal });
     }
 
     // Milestone tiles (delegated)
@@ -4252,7 +4274,7 @@ class CyberSnakeGame {
           window.soundEngine.playMenuMove();
           this.updateAchievementUI();
         }
-      });
+      }, { signal: this.listeners.signal });
     }
 
     // Preferences flat list (delegated hover + click)
@@ -4268,7 +4290,7 @@ class CyberSnakeGame {
           window.soundEngine.playMenuMove();
           this.updateSettingsUI();
         }
-      });
+      }, { signal: this.listeners.signal });
       settingsFlat.addEventListener('click', (e) => {
         const chip = e.target.closest ? e.target.closest('[data-action]') : null;
         if (chip) {
@@ -4284,7 +4306,7 @@ class CyberSnakeGame {
           this.settingsRowIndex = idx;
           this.activateSettingsRow();
         }
-      });
+      }, { signal: this.listeners.signal });
     }
 
     this.updateSettingsUI();
@@ -4299,12 +4321,12 @@ class CyberSnakeGame {
           window.soundEngine.playMenuMove();
           this.updateMenuUI();
         }
-      });
+      }, { signal: this.listeners.signal });
       item.addEventListener('click', (e) => {
         if (e.target.classList.contains('stepper-arrow')) return;
         this.menuIndex = idx;
         this.executeMenuAction();
-      });
+      }, { signal: this.listeners.signal });
     });
 
     // Console Pause Menu Mouse Hover & Click
@@ -4315,25 +4337,25 @@ class CyberSnakeGame {
           window.soundEngine.playMenuMove();
           this.updatePauseMenuUI();
         }
-      });
+      }, { signal: this.listeners.signal });
       item.addEventListener('click', () => {
         this.pauseMenuIndex = idx;
         this.executePauseMenuAction();
-      });
+      }, { signal: this.listeners.signal });
     });
 
     const modeArrowL = document.getElementById('mode-arrow-left');
     const modeArrowR = document.getElementById('mode-arrow-right');
-    if (modeArrowL) modeArrowL.addEventListener('click', (e) => { e.stopPropagation(); this.cycleMode(-1); });
-    if (modeArrowR) modeArrowR.addEventListener('click', (e) => { e.stopPropagation(); this.cycleMode(1); });
+    if (modeArrowL) modeArrowL.addEventListener('click', (e) => { e.stopPropagation(); this.cycleMode(-1); }, { signal: this.listeners.signal });
+    if (modeArrowR) modeArrowR.addEventListener('click', (e) => { e.stopPropagation(); this.cycleMode(1); }, { signal: this.listeners.signal });
 
     const diffArrowL = document.getElementById('diff-arrow-left');
     const diffArrowR = document.getElementById('diff-arrow-right');
-    if (diffArrowL) diffArrowL.addEventListener('click', (e) => { e.stopPropagation(); this.cycleDifficulty(-1); });
-    if (diffArrowR) diffArrowR.addEventListener('click', (e) => { e.stopPropagation(); this.cycleDifficulty(1); });
+    if (diffArrowL) diffArrowL.addEventListener('click', (e) => { e.stopPropagation(); this.cycleDifficulty(-1); }, { signal: this.listeners.signal });
+    if (diffArrowR) diffArrowR.addEventListener('click', (e) => { e.stopPropagation(); this.cycleDifficulty(1); }, { signal: this.listeners.signal });
 
     const pressLaunch = document.getElementById('btn-press-launch');
-    if (pressLaunch) pressLaunch.addEventListener('click', () => this.startGame());
+    if (pressLaunch) pressLaunch.addEventListener('click', () => this.startGame(), { signal: this.listeners.signal });
 
     // Theme selector
     document.querySelectorAll('.theme-btn').forEach(btn => {
@@ -4342,7 +4364,7 @@ class CyberSnakeGame {
         this.applyTheme(btn.dataset.theme);
         this.updateLanguageUI();
         this.draw();
-      });
+      }, { signal: this.listeners.signal });
     });
 
     // Language pills
@@ -4350,7 +4372,7 @@ class CyberSnakeGame {
       btn.addEventListener('click', () => {
         window.soundEngine.playTactileClick();
         this.setLanguage(btn.dataset.lang);
-      });
+      }, { signal: this.listeners.signal });
     });
 
     // Pacing / Difficulty buttons
@@ -4360,7 +4382,7 @@ class CyberSnakeGame {
         document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         this.difficulty = btn.dataset.diff;
-      });
+      }, { signal: this.listeners.signal });
     });
 
     // Settings switches
@@ -4368,14 +4390,14 @@ class CyberSnakeGame {
     if (musicCheckbox) {
       musicCheckbox.addEventListener('change', (e) => {
         window.soundEngine.setAmbientEnabled(e.target.checked);
-      });
+      }, { signal: this.listeners.signal });
     }
 
     const impactCheckbox = document.getElementById('toggle-impact');
     if (impactCheckbox) {
       impactCheckbox.addEventListener('change', (e) => {
         this.setImpactEnabled(e.target.checked);
-      });
+      }, { signal: this.listeners.signal });
     }
   }
 

@@ -60,11 +60,11 @@
       pausedByShell = false;
     },
 
-    // Stops the frame loop only. Window listeners stay bound; a full
-    // teardown is needed once a second game can replace this one.
+    // Stops the frame loop and drops every listener, observer and agent
+    // subscription the game holds (game.teardown()).
     unmount() {
       if (!game) return;
-      game.stopped = true;
+      game.teardown();
       pausedByShell = false;
       game = null;
       window.game = null;
