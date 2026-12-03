@@ -327,6 +327,13 @@ Backend testləri:
 cd src-tauri
 cargo test --release     # metadata-only + cold-start testləri
 ```
+
+Hub kontrakt testləri (shell ↔ oyun: unmount-da DOM, dinləyici, abunə və səs qalmır; qapı səsi və fade; pause qaydası). Real səhifəni headless Chrome-da `tests/stub-game.js` adlı ikinci oyunla işlədir. Chrome tapılmasa `CHROME_PATH` təyin edin:
+```powershell
+npm install    # yalnız dev aləti: puppeteer-core (Chromium yükləmir)
+npm test       # ~70 s
+```
+Tətbiqin özü build və asılılıq olmadan işləməyə davam edir.
 Release exe ~9.2 MB, native WebView2 render. Screenshot: `tauri-shot.png`; lifecycle fazaları: `ux-work.png` (İŞLƏYİR) və `ux-done2.png` (BİTDİ). Panel statusu `DESKTOP`.
 
 ### Necə işləyir
