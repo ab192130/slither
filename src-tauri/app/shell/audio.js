@@ -150,6 +150,7 @@ class SoundEngine {
       this.ambientGain.connect(this.sceneGain);
 
       this.loadPickupSamples();
+      this.loadDoorSamples();
     } catch (e) {
       console.warn('Web Audio not supported', e);
     }
@@ -332,6 +333,54 @@ class SoundEngine {
       .then(families => { this.pickupTakes = Object.fromEntries(families); })
       .catch(e => console.warn('Pickup samples failed to decode', e));
     return this.pickupLoad;
+  }
+
+  // The context may only start inside a user gesture. Open it (and decode
+  // the door takes) on the first one, so the first door already has its cue.
+  armOnFirstGesture() {
+    const arm = () => {
+      window.removeEventListener('pointerdown', arm, true);
+      window.removeEventListener('keydown', arm, true);
+      if (this.isFull && this.sfxEnabled) this.ensureContext();
+    };
+    window.addEventListener('pointerdown', arm, true);
+    window.addEventListener('keydown', arm, true);
+  }
+
+  loadDoorSamples() {
+    if (this.doorLoad) return this.doorLoad;
+    this.doorLoad = Promise.all(Object.entries(window.DOOR_SAMPLES || {}).map(async ([kind, { ogg, gain }]) => {
+      const bytes = Uint8Array.from(atob(ogg), c => c.charCodeAt(0));
+      return [kind, { gain, buffer: await this.ctx.decodeAudioData(bytes.buffer) }];
+    }))
+      .then(cues => { this.doorCues = Object.fromEntries(cues); })
+      .catch(e => console.warn('Door samples failed to decode', e));
+    return this.doorLoad;
+  }
+
+  // The home door's cue ('in' or 'back'). Full profile only: in quiet the
+  // screen carries the door on its own.
+  playDoor(kind) {
+    if (!this.isFull || !this.sfxEnabled) return;
+    this.ensureContext();
+    if (!this.ctx) return;
+    // First door of the session: the takes may still be decoding. Play once
+    // they are, unless that is already too late for this door.
+    if (!this.doorCues) {
+      const asked = performance.now();
+      if (this.doorLoad) this.doorLoad.then(() => {
+        if (this.doorCues && performance.now() - asked < 250) this.playDoor(kind);
+      });
+      return;
+    }
+    const cue = this.doorCues[kind];
+    if (!cue) return;
+    const src = this.ctx.createBufferSource();
+    const g = this.ctx.createGain();
+    src.buffer = cue.buffer;
+    g.gain.value = cue.gain;
+    src.connect(g).connect(this.sfxGain);
+    src.start();
   }
 
   // A pickup is something taken in, not a score chime. Takes rotate so no two
@@ -968,3 +1017,4 @@ class SoundEngine {
 }
 
 window.soundEngine = new SoundEngine();
+window.soundEngine.armOnFirstGesture();

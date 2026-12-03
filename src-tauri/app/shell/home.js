@@ -389,6 +389,7 @@
     // 'in' opens. The home itself is silent.
     const audio = window.soundEngine;
     const toGame = kind === 'in';
+    if (audio) audio.playDoor(kind);
     if (reduced()) {
       if (audio) audio.setScene(toGame ? 1 : 0);
       phase(null);
