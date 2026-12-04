@@ -3,12 +3,14 @@
  * Minimalist, tactile sound design: organic acoustic pings, deep 808 sub-bass,
  * micro haptic clicks, and warm generative cinematic ambient soundscape.
  *
- * Three profiles. QUIET (default) is for a shared room: nothing loops, nothing
- * plays unprompted, and a cue exists only where the screen cannot carry it.
+ * Three profiles. FULL (default) is the authored soundtrack. QUIET is for a
+ * shared room: nothing loops, nothing plays unprompted, and a cue exists only
+ * where the screen cannot carry it.
  */
 
 const SOUND_PROFILES = ['off', 'quiet', 'full'];
 const QUIET_TRIM = 0.6; // bus gain in the quiet profile, about -4.5 dB
+const DOOR_TRIM = 0.25; // door takes are auditioned at unity; keep them well under the bed
 const EMBER_MIX = 0.112; // ember crackle inside the boost loop, tuned by ear
 const COMBO_SWELL = 0.7; // drone lift at full combo, about +4.6 dB
 
@@ -25,7 +27,7 @@ const PICKUP_VOICES = {
 class SoundEngine {
   constructor() {
     this.ctx = null;
-    this.profile = 'quiet';
+    this.profile = 'full';
     this.sfxEnabled = true;
     this.ambientChoice = null; // null = follow the profile
     this.ambientEnabled = false;
@@ -410,7 +412,7 @@ class SoundEngine {
     const src = this.ctx.createBufferSource();
     const g = this.ctx.createGain();
     src.buffer = cue.buffer;
-    g.gain.value = cue.gain;
+    g.gain.value = cue.gain * DOOR_TRIM;
     src.connect(g).connect(this.sfxGain);
     src.start();
   }

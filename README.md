@@ -75,7 +75,7 @@ Hər təmasın çəkisi var — kamera, vaxt, səs və cihaz birlikdə reaksiya 
 
 Sürət ani dəyişir (idarə dəqiqliyi toxunulmazdır), yalnız görüntü və səs rampalanır.
 
-| Faza | Görüntü | Səs: SAKİT (defolt) | Səs: TAM |
+| Faza | Görüntü | Səs: SAKİT | Səs: TAM (defolt) |
 |---|---|---|---|
 | Alışma | kiçik ağ haça dil bir dəfə çıxır, baş spring ilə uzanır, arxada yarım halqa, kamera zərbəsi | qısa yumşaq thump | sub thump + yuxarı qalxan hava |
 | Saxlama | speed streak-lər, nazik bədən, bədənlə axan işıq, kənarlarda sönən grid | — | loop: boğuq axın + yumşaq yanma çıtırtısı + sub, ambient sakitləşir |
@@ -99,7 +99,7 @@ Texniki: trayma **kadr başına yox, saniyə başına** azalır (60/120/144 Hz e
 
 ## ♪ Səs profilləri
 
-`TƏNZİMLƏMƏLƏR → SƏS EFFEKTLƏRİ`: **BAĞLI / SAKİT / TAM**. Defolt **SAKİT**-dir, çünki oyun iş saatında, ortaq otaqda oynanır. Qayda: səs yalnız ekranın verə bilmədiyini deyir.
+`TƏNZİMLƏMƏLƏR → SƏS EFFEKTLƏRİ`: **BAĞLI / SAKİT / TAM**. Defolt **TAM**-dır; launcher-dən oyun girib-çıxanda qapı səsi də bu profildə çalınır (0.25 səviyyəsində). SAKİT profili iş saatında, ortaq otaqda oynamaq üçündür. Qayda: səs yalnız ekranın verə bilmədiyini deyir.
 
 | Hadisə | SAKİT |
 |---|---|
@@ -315,33 +315,34 @@ Səbəb: `bridge.js` sənin kompüterində uzunömürlü Node prosesi olaraq `~/
 
 Ayrı bridge prosesi lazım deyil: Rust backend transkriptləri birbaşa oxuyur, WebView eyni oyunu göstərir. Mixed-content, tunnel, əlavə server yoxdur.
 
-### Qurmaq və işlətmək
+### Qurmaq və işlətmək (Turborepo)
+
+Kökdə pnpm workspaces + Turborepo quruluşu: `apps/desktop` (Tauri backend) və `packages/hub` (statik veb + testlər). Turbo əvvəlcə hub-ın `dist/` çıxışını, sonra desktop binary-ni qurur.
+
 ```powershell
-node sync-app.js                       # veb fayllarını src-tauri/app/ içərisinə yenilə
-cd src-tauri
-cargo build --release
-.\target\release\slither-agent-link.exe
+pnpm install    # bir dəfə: turbo + puppeteer-core
+pnpm build      # hub dist → apps/desktop/src-tauri/app → cargo build --release
+pnpm start      # build + release app-i açır (və ya: pnpm run run)
+pnpm dev        # debug build + app-i açır
 ```
 
-Veb fayllarında (`shell/`, `games/`, `index.html`, `style.css`) dəyişiklik edəndə **hər dəfə** `node sync-app.js` çağırın, sonra yenidən build edin.
+Veb fayllarında (`packages/hub/shell/`, `packages/hub/games/`, `index.html`, `style.css`) dəyişiklik edəndə `pnpm build` kifayətdir. Yalnız veb çıxışını yeniləmək lazımdırsa: `pnpm sync`.
 
 Backend testləri:
 ```powershell
-cd src-tauri
-cargo test --release     # metadata-only + cold-start testləri
+pnpm test:rust   # metadata-only + cold-start testləri
 ```
 
-Hub kontrakt testləri (shell ↔ oyun: unmount-da DOM, dinləyici, abunə və səs qalmır; qapı səsi və fade; pause qaydası). Real səhifəni headless Chrome-da `tests/stub-game.js` adlı ikinci oyunla işlədir. Chrome tapılmasa `CHROME_PATH` təyin edin:
+Hub kontrakt testləri (shell ↔ oyun: unmount-da DOM, dinləyici, abunə və səs qalmır; qapı səsi və fade; pause qaydası). Real səhifəni headless Chrome-da `packages/hub/tests/stub-game.js` adlı ikinci oyunla işlədir. Chrome tapılmasa `CHROME_PATH` təyin edin:
 ```powershell
-npm install    # yalnız dev aləti: puppeteer-core (Chromium yükləmir)
-npm test       # ~70 s
+pnpm test       # ~70 s
 ```
 Tətbiqin özü build və asılılıq olmadan işləməyə davam edir.
 Release exe ~9.2 MB, native WebView2 render. Screenshot: `tauri-shot.png`; lifecycle fazaları: `ux-work.png` (İŞLƏYİR) və `ux-done2.png` (BİTDİ). Panel statusu `DESKTOP`.
 
 ### Necə işləyir
-- `src-tauri/src/main.rs` — `bridge.js`-in Rust portu: Claude/OpenCode/Codex mənbələri read-only, 400 ms poll, 9 s sessiya idle, 5 s token window.
-- `shell/agent-link.js` Tauri mühitini avtomatik tanıyır və SSE əvəzinə `invoke('agent_snapshot')` ilə 500 ms-də sorğu atır. Hadisə axını və oyun inteqrasiyası dəyişməz.
+- `apps/desktop/src-tauri/src/main.rs` — `bridge.js`-in Rust portu: Claude/OpenCode/Codex mənbələri read-only, 400 ms poll, 9 s sessiya idle, 5 s token window.
+- `packages/hub/shell/agent-link.js` Tauri mühitini avtomatik tanıyır və SSE əvəzinə `invoke('agent_snapshot')` ilə 500 ms-də sorğu atır. Hadisə axını və oyun inteqrasiyası dəyişməz.
 
 ### Electrobun arxivi
 

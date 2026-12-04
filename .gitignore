@@ -1,4 +1,6 @@
-src-tauri/target/
+**/src-tauri/target/
+packages/*/dist/
+.turbo/
 node_modules/
 .DS_Store
 *.log
