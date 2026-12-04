@@ -179,7 +179,7 @@ fn push_event(state: &mut AgentState, kind: &str, data: Value) {
     state.emitted += 1;
 }
 
-fn ensure_session(state: &mut AgentState, id: &str, full_id: &str, name: &str, project: &str, sub: bool, source: &str) -> bool {
+fn ensure_session(state: &mut AgentState, id: &str, full_id: &str, name: &str, project: &str, sub: bool, source: &str, silent: bool) -> bool {
     if state.sessions.contains_key(id) { return false; }
     state.sessions.insert(id.to_string(), SessionInfo {
         full_id: full_id.to_string(),
@@ -191,9 +191,13 @@ fn ensure_session(state: &mut AgentState, id: &str, full_id: &str, name: &str, p
         last_seen: Instant::now(),
         ..Default::default()
     });
-    push_event(state, "session.start", json!({
+    let mut data = json!({
         "session": id, "name": name, "sub": sub, "source": source
-    }));
+    });
+    // A session the registry/scan finds at boot is history, not a live start:
+    // the client must not celebrate it.
+    if silent { data["silent"] = json!(true); }
+    push_event(state, "session.start", data);
     true
 }
 
@@ -272,7 +276,7 @@ fn handle_line(state: &mut AgentState, line: &str, filepath: &Path) {
     });
     let sid = session_id("claude", sid_raw);
     let sub = rec.get("isSidechain").and_then(Value::as_bool).unwrap_or(false);
-    ensure_session(state, &sid, sid_raw, "", "", sub, "claude");
+    ensure_session(state, &sid, sid_raw, "", "", sub, "claude", false);
 
     if let Some(s) = state.sessions.get_mut(&sid) { s.last_seen = Instant::now(); }
 
@@ -356,7 +360,7 @@ fn sync_registry(state: &mut AgentState) {
     state.registry = next.clone();
 
     for (id, (name, status, project)) in &next {
-        let created = ensure_session(state, id, id, name, project, false, "claude");
+        let created = ensure_session(state, id, id, name, project, false, "claude", true);
         if let Some(s) = state.sessions.get_mut(id) {
             if !name.is_empty() { s.name = name.clone(); }
             if !project.is_empty() { s.project = project.clone(); }
@@ -475,7 +479,7 @@ fn sync_opencode_sessions(state: &mut AgentState) {
         reg.insert(id, (raw, name, project, updated, sub));
     }
     for (id, (raw, name, project, updated, sub)) in &reg {
-        let created = ensure_session(state, id, raw, name, project, *sub, "opencode");
+        let created = ensure_session(state, id, raw, name, project, *sub, "opencode", true);
         if let Some(s) = state.sessions.get_mut(id) {
             if created {
                 s.updated_at = *updated;
@@ -502,7 +506,7 @@ fn handle_opencode_part(state: &mut AgentState, j: &Value, fresh: bool) {
     if j.get("type").and_then(Value::as_str) != Some("tool") { return; }
     let session_raw = match j.get("sessionID").and_then(Value::as_str) { Some(v) => v, None => return };
     let id = session_id("opencode", session_raw);
-    ensure_session(state, &id, session_raw, "", "", false, "opencode");
+    ensure_session(state, &id, session_raw, "", "", false, "opencode", false);
     if fresh { reopen_session(state, &id); }
     let call = j.get("callID").and_then(Value::as_str)
         .or_else(|| j.get("id").and_then(Value::as_str)).unwrap_or("").to_string();
@@ -684,10 +688,11 @@ fn sync_opencode_db(state: &mut AgentState) {
     for (raw, name, directory, updated, sub) in live {
         let id = session_id("opencode", &raw);
         let project = project_label(&directory);
-        ensure_session(state, &id, &raw, &name, &project, sub, "opencode");
         // Only an unfinished turn keeps a rival in the arena. An `idle`
         // message or `finish:"stop"` sends it away once the work is done.
         let is_work = work.get(&id).copied().unwrap_or(false);
+        // A live turn is a real start; an idle session found at boot is not.
+        ensure_session(state, &id, &raw, &name, &project, sub, "opencode", !is_work);
         if is_work { reopen_session(state, &id); }
         if let Some(s) = state.sessions.get_mut(&id) {
             s.updated_at = s.updated_at.max(updated as u128);
@@ -711,7 +716,7 @@ fn sync_opencode_db(state: &mut AgentState) {
         if sid_raw.is_empty() { continue; }
         let id = session_id("opencode", &sid_raw);
         let j: Value = match serde_json::from_str(&data) { Ok(v) => v, Err(_) => continue };
-        ensure_session(state, &id, &sid_raw, "", "", false, "opencode");
+        ensure_session(state, &id, &sid_raw, "", "", false, "opencode", false);
         let has_tool = j.get("content").and_then(Value::as_array)
             .map(|a| a.iter().any(|i| i.get("type").and_then(Value::as_str) == Some("tool")))
             .unwrap_or(false);
@@ -794,7 +799,7 @@ fn sync_codex_sessions(state: &mut AgentState) {
         reg.insert(id, (raw, name, project));
     }
     for (id, (raw, name, project)) in &reg {
-        let created = ensure_session(state, id, raw, name, project, false, "codex");
+        let created = ensure_session(state, id, raw, name, project, false, "codex", true);
         if created {
             if let Some(s) = state.sessions.get_mut(id) {
                 s.last_seen = Instant::now() - Duration::from_millis(SESSION_IDLE_MS as u64 + 1);
@@ -824,7 +829,7 @@ fn handle_codex_line(state: &mut AgentState, line: &str, filepath: &Path) {
         let tail: String = id.chars().skip(2).take(8).collect();
         let seg: String = project.rsplit('/').next().unwrap_or("codex").chars().take(16).collect();
         let name = format!("{}-{}", seg, tail);
-        let created = ensure_session(state, &id, &raw, &name, &project, false, "codex");
+        let created = ensure_session(state, &id, &raw, &name, &project, false, "codex", false);
         if created {
             if let Some(s) = state.sessions.get_mut(&id) {
                 s.last_seen = Instant::now() - Duration::from_millis(SESSION_IDLE_MS as u64 + 1);

@@ -388,6 +388,9 @@ const TUNING_DEFAULTS = {
 };
 const FX_SCALE = 0.5; // post-FX buffers run at half resolution for high-DPI performance
 const BOOST_THRESHOLD = 10; // turbo engages above this; mirrored by .boost-tick at 10% in CSS
+// Agent lifecycle beats share one voice: a burst of sessions (or a turn that
+// ends while the player sits in a menu) collapses into a single cue.
+const BEAT_SOUND_GAP_MS = 2500;
 
 // Keyboard turbo alternate: a second press of the current direction.
 // A retap must use the same physical key; W then ArrowUp is just a steering change.
@@ -1416,6 +1419,7 @@ class CyberSnakeGame {
     // Deep-work guard: while the window is unfocused, beats are queued and
     // replayed as ONE summary when the user comes back. No background sound.
     this.pendingBeats = [];
+    this.lastBeatSoundAt = -Infinity;
     window.addEventListener('focus', () => this.flushAgentBeats(), { signal: this.listeners.signal });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) this.flushAgentBeats();
@@ -1477,9 +1481,16 @@ class CyberSnakeGame {
 
   playAgentBeat(kind, e) {
     if (!this.particles || !this.cellSize) return;
+    // A session the backend finds at start-up is history, not a live
+    // transition: it neither flashes nor sounds.
+    if (e && e.silent) return;
     // The user is in another app: don't flash or sound behind their back.
     if (document.hidden || !document.hasFocus()) {
-      if (this.pendingBeats) this.pendingBeats.push(kind);
+      // Replay only a real start or a real close on return; a turn boundary
+      // would queue a chime for every turn that ended while away.
+      if (this.pendingBeats && (kind === 'start' || (e && e.reason === 'closed'))) {
+        this.pendingBeats.push(kind);
+      }
       return;
     }
     const rival = (this.agentRivals || []).find(r => r.id === e.session);
@@ -1489,7 +1500,16 @@ class CyberSnakeGame {
     // During play a beat is a shockwave only: no text, no slow-mo — the
     // sidebar row flash carries the meaning without taking control away.
     const playing = this.state === 'PLAYING';
-    const canCelebrate = this.impactEnabled && !this.reducedMotion && !playing;
+    // `complete` / `stop` / `result` are turn boundaries: the session keeps
+    // going. Only a closed session is an end — otherwise the menu chimes on
+    // every turn an agent finishes.
+    const realEnd = kind !== 'start' && (!e || e.reason === 'closed');
+    // The home is silent (shell/home.js), and a burst of sessions is one beat.
+    const maySound = !(this.shell && this.shell.covered)
+      && (kind === 'start' || realEnd)
+      && performance.now() - (this.lastBeatSoundAt || 0) >= BEAT_SOUND_GAP_MS;
+    const canCelebrate = maySound && this.impactEnabled && !this.reducedMotion && !playing;
+    if (canCelebrate) this.lastBeatSoundAt = performance.now();
 
     if (kind === 'start') {
       this.particles.spawnShockwave(px, py, '#67e8f9', 44, 0.5);
@@ -1525,9 +1545,15 @@ class CyberSnakeGame {
     if (ends) parts.push(ends === 1 ? 'SESSION COMPLETE' : `${ends} SESSIONS COMPLETE`);
     if (starts) parts.push(starts === 1 ? 'AGENT ONLINE' : `${starts} AGENTS ONLINE`);
     this.particles.spawnFloatingText(px, py - this.cellSize * 1.7, parts.join(' · '), color, 12);
-    if (this.impactEnabled && !this.reducedMotion && window.soundEngine && window.soundEngine.isFull) {
-      if (ends) window.soundEngine.playAchievement();
-      else window.soundEngine.playPowerup('flux');
+    const maySound = !(this.shell && this.shell.covered)
+      && this.impactEnabled && !this.reducedMotion
+      && performance.now() - (this.lastBeatSoundAt || 0) >= BEAT_SOUND_GAP_MS;
+    if (maySound) {
+      this.lastBeatSoundAt = performance.now();
+      if (window.soundEngine && window.soundEngine.isFull) {
+        if (ends) window.soundEngine.playAchievement();
+        else window.soundEngine.playPowerup('flux');
+      }
     }
   }
 
@@ -4865,6 +4891,8 @@ class CyberSnakeGame {
 
   returnToMainMenu() {
     window.soundEngine.playTactileClick();
+    // The title screen is a menu: the run's ambient bed leaves with the run.
+    window.soundEngine.stopAmbient();
     this.state = 'START';
     this.boost.reset();
     this.boostHoldOwner = null;

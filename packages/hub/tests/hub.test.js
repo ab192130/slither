@@ -155,3 +155,41 @@ test('a fresh sound profile defaults to full', async () => {
   assert.equal(profile, 'full');
   assert.deepEqual(errors, []);
 });
+
+test('agent lifecycle beats stay out of the launcher and collapse in the menu', async () => {
+  const { page, errors } = await openHub({ reducedMotion: false });
+  const r = await page.evaluate(async (DOOR) => {
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    const a = window.soundEngine;
+    const calls = [];
+    for (const name of ['playAchievement', 'playPowerup', 'playImpact']) {
+      const orig = a[name].bind(a);
+      a[name] = (...args) => { calls.push(name); return orig(...args); };
+    }
+    a.setProfile('full');
+    const g = window.game;
+    // Home is open: the game sits behind it, so even a real close is silent.
+    g.playAgentBeat('end', { session: 'x', reason: 'closed' });
+    g.playAgentBeat('start', { session: 'x' });
+    const onHome = calls.splice(0);
+    // Into the game's title screen: the home no longer covers it.
+    window.Shell.start('snake'); await wait(DOOR);
+    // A turn boundary is not an end, so it must not chime.
+    g.playAgentBeat('end', { session: 'x', reason: 'complete' });
+    const turn = calls.splice(0);
+    // A real close earns one cue; a second one inside the gap is dropped.
+    g.playAgentBeat('end', { session: 'x', reason: 'closed' });
+    g.playAgentBeat('end', { session: 'y', reason: 'closed' });
+    const closed = calls.splice(0);
+    // A session discovered at boot is silent even on the title screen.
+    g.playAgentBeat('start', { session: 'z', silent: true });
+    const silent = calls.splice(0);
+    return { onHome, turn, closed, silent };
+  }, DOOR);
+  await page.close();
+  assert.deepEqual(r.onHome, [], 'the home is silent');
+  assert.deepEqual(r.turn, [], 'a turn boundary is not a session end');
+  assert.deepEqual(r.closed, ['playAchievement'], 'one cue, rate-limited');
+  assert.deepEqual(r.silent, [], 'boot discovery is silent');
+  assert.deepEqual(errors, []);
+});

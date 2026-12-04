@@ -240,10 +240,10 @@ Screenshot: `rival-shot.png`.
 
 **Kinetic UX:** keçidlər oyunun mövcud game-feel sisteminə bağlıdır, lakin yalnız *hadisə* zamanı işləyir (ambient Yanıb-sönmə yoxdur):
 - sessiya başlayanda → mavi doğuş dalğası, `AGENT ONLINE` yazısı, yumşaq riser;
-- sessiya bitəndə → kəhrəba partlayış, `SESSION COMPLETE`, qısa 120 ms slow-mo + chime;
+- sessiya həqiqətən bağlananda → kəhrəba partlayış, `SESSION COMPLETE`, qısa 120 ms slow-mo + chime;
 - tool xətası → qırmızı impuls, oyunçu cəzalandırılmır.
 
-Hamısı `TƏSİR EFFEKTLƏRİ` açarına və `prefers-reduced-motion`-a tabedir. Backend `session.start` / `session.end` hadisələrini həm `bridge.js`, həm də Rust tərəfdə emissiya edir (bitmə `type:"result"` xəttindən və ya 9 s idle-dan sonra).
+**Səs qaydası:** home oyunu örtdüyü müddətdə beat-lər tam səssizdir (home səssizdir). Turn sərhədi (`complete` / `stop` / `result`) sessiya bitişi sayılmır — yalnız həqiqi bağlanma (`closed`) chime alır, o da 2.5 saniyəlik qlobal limitlə. Açılışda tapılan köhnə sessiyalar `silent` gəlir və heç bir səs/parıltı yaratmır. Hamısı `TƏSİR EFFEKTLƏRİ` açarına və `prefers-reduced-motion`-a tabedir. Backend `session.start` / `session.end` hadisələrini həm `bridge.js`, həm də Rust tərəfdə emissiya edir (bitmə `type:"result"` xəttindən və ya 9 s idle-dan sonra).
 
 ### Rəqib ilanlar və resurs rəqabəti
 
