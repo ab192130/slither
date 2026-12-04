@@ -3,7 +3,7 @@
  * the shell (shell/shell.js). Each test drives the real page in headless
  * Chrome through window.Shell, with a stub second game (stub-game.js).
  *
- *   npm test                 # needs Chrome; set CHROME_PATH if it is not found
+ *   pnpm test                # needs Chrome; set CHROME_PATH if it is not found
  */
 'use strict';
 const { test, before, after } = require('node:test');
@@ -142,5 +142,16 @@ test('the door fades the ambient bed and plays its cues in the full profile only
   assert.equal(r.onHome, 0, 'Home is silent');
   assert.deepEqual(r.fullCues, ['in', 'back']);
   assert.deepEqual(r.quietCues, []);
+  assert.deepEqual(errors, []);
+});
+
+test('a fresh sound profile defaults to full', async () => {
+  const { page, errors } = await openHub();
+  const profile = await page.evaluate(() => {
+    window.HubStorage.shell.removeItem('sound');
+    return new SoundEngine().profile;
+  });
+  await page.close();
+  assert.equal(profile, 'full');
   assert.deepEqual(errors, []);
 });

@@ -1,0 +1,16 @@
+{
+  "name": "@slither/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tauri 2 desktop shell for SLITHER",
+  "scripts": {
+    "copy-web": "node copy-web.js",
+    "build": "pnpm copy-web && cargo build --release --manifest-path src-tauri/Cargo.toml",
+    "start": ".\\src-tauri\\target\\release\\slither-agent-link.exe",
+    "dev": "pnpm copy-web && cargo build --manifest-path src-tauri/Cargo.toml && .\\src-tauri\\target\\debug\\slither-agent-link.exe",
+    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml"
+  },
+  "devDependencies": {
+    "@slither/hub": "workspace:*"
+  }
+}
