@@ -36,8 +36,11 @@ Minimalist Slither Experience. Təmizlənmiş (deslopped), studiya səviyyəli k
 - `F`: Tam Ekran rejimi
 - `Esc`: Ana səhifəyə qayıt
 
-### Tənzimləmələr (Flat Settings):
-Sekmeler yoxdur — bütün parametrlər `AUDIO / VISUAL / SYSTEM` bölüm başlıqları ilə tək bir siyahıdadır.
+### Ayarlar (hub, bütün oyunlar üçün):
+App bar-dakı dişli ikonu bir səhifə açır: **Səs** (profil, ümumi həcm, effektlər, ambient), **Dil və ekran**, **Əlçatanlıq** (hərəkət: sistem / azaldılmış / tam; təsir effektləri). Dəyişikliklər dərhal tətbiq olunur və yadda qalır. Oyundan açılanda oyun dayanır, `Esc` geri qaytarır.
+
+### Oyunun öz tənzimləmələri:
+Palitra, ox ilə turbo və agent rəqabəti. İlk sətir, **Sistem ayarları**, hub ayarlarını açır.
 - `W / S` və ya `↑ / ↓`: Parametr seç
 - `A / D` və ya `← / →`: Seçili parametrin **dəyərini dəyiş**
 - `Enter / Space`: Dəyəri dəyişmək (qısa yol)

@@ -366,40 +366,18 @@ window.SNAKE_VIEW = `
               <h2 class="screen-title" data-i18n="settings">TƏNZİMLƏMƏLƏR</h2>
             </div>
             <div class="screen-status">
-              <span id="settings-selection-label">01 / 08</span>
+              <span id="settings-selection-label">01 / 04</span>
             </div>
           </div>
 
           <div class="screen-body">
             <div class="settings-flat" id="settings-flat">
 
-              <div class="settings-section-label">AUDIO</div>
-              <div class="settings-row" data-setting-row data-setting-key="sfx">
-                <span class="settings-row-label" data-i18n="sound">Səs Effektləri</span>
+              <div class="settings-section-label">SYSTEM</div>
+              <div class="settings-row" data-setting-row data-setting-key="system">
+                <span class="settings-row-label" data-i18n="systemSettings">Sistem ayarları</span>
                 <span class="settings-row-control">
-                  <span class="value-arrow">◀</span>
-                  <span class="value-chip value-clickable" id="settings-sfx-val" data-action="cycle-sound">SAKİT</span>
-                  <span class="value-arrow">▶</span>
-                </span>
-              </div>
-              <div class="settings-row" data-setting-row data-setting-key="music">
-                <span class="settings-row-label" data-i18n="music">Generativ Ambient</span>
-                <span class="settings-row-control">
-                  <span class="value-chip" id="settings-music-val">ON</span>
-                  <label class="switch">
-                    <input id="toggle-music" type="checkbox" checked>
-                    <span class="slider"></span>
-                  </label>
-                </span>
-              </div>
-              <div class="settings-row" data-setting-row data-setting-key="impact">
-                <span class="settings-row-label" data-i18n="impact">Təsir Effektləri</span>
-                <span class="settings-row-control">
-                  <span class="value-chip" id="settings-impact-val">ON</span>
-                  <label class="switch">
-                    <input id="toggle-impact" type="checkbox" checked>
-                    <span class="slider"></span>
-                  </label>
+                  <span class="value-chip value-clickable" id="settings-system-val" data-action="open-system">→</span>
                 </span>
               </div>
 
@@ -413,22 +391,7 @@ window.SNAKE_VIEW = `
                 </span>
               </div>
 
-              <div class="settings-section-label">SYSTEM</div>
-              <div class="settings-row" data-setting-row data-setting-key="lang">
-                <span class="settings-row-label">LANGUAGE</span>
-                <span class="settings-row-control">
-                  <span class="value-arrow">◀</span>
-                  <span class="value-chip value-clickable" id="settings-lang-val" data-action="cycle-lang">AZ</span>
-                  <span class="value-arrow">▶</span>
-                </span>
-              </div>
-              <div class="settings-row" data-setting-row data-setting-key="fullscreen">
-                <span class="settings-row-label" data-i18n="fullscreen">TAM EKRAN</span>
-                <span class="settings-row-control">
-                  <button id="settings-fullscreen" class="btn-secondary">[ F ]</button>
-                </span>
-              </div>
-
+              <div class="settings-section-label">CONTROLS</div>
               <div class="settings-row" data-setting-row data-setting-key="arrowBoost">
                 <span class="settings-row-label" data-i18n="arrowBoost">Ox ilə Turbo</span>
                 <span class="settings-row-control">

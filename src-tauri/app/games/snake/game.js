@@ -29,6 +29,7 @@ const I18N = {
     restart: "YENİDƏN",
     mainMenu: "MENYU",
     settings: "Tənzimləmələr",
+    systemSettings: "Sistem ayarları",
     achievements: "Nailiyyətlər",
     sound: "Səs Effektləri",
     soundOff: "BAĞLI",
@@ -183,6 +184,7 @@ const I18N = {
     restart: "RETRY",
     mainMenu: "MENU",
     settings: "Preferences",
+    systemSettings: "System settings",
     achievements: "Achievements",
     sound: "Sound Effects",
     soundOff: "OFF",
@@ -587,7 +589,9 @@ class CyberSnakeGame {
     this.codexIndex = 0;
     this.achievementIndex = 0;
     this.settingsRowIndex = 0;
-    this.settingsKeys = ['sfx', 'music', 'impact', 'theme', 'lang', 'fullscreen', 'arrowBoost', 'rivalry'];
+    // Sound, language, fullscreen, motion and impact live in the hub's
+    // settings (shell/settings.js); the 'system' row opens them.
+    this.settingsKeys = ['system', 'theme', 'arrowBoost', 'rivalry'];
     this.gameOverMenuIndex = 0;
     this.codexEntities = [
       { key: 'entity_core', type: 'core', tag: 'CORE' },
@@ -647,8 +651,15 @@ class CyberSnakeGame {
         JSON.parse(savedAchs).forEach(id => this.unlockedAchievements.add(id));
       }
 
+      // Impact is the hub's setting now. A value this game stored before
+      // moves to the shell once, if the player has not chosen there yet.
       const savedImpact = this.store.getItem('impact');
-      if (savedImpact !== null) this.impactEnabled = savedImpact === '1';
+      if (this.shell) {
+        if (savedImpact !== null && !this.shell.impactChosen) this.shell.setImpact(savedImpact === '1');
+        this.impactEnabled = this.shell.impact;
+      } else if (savedImpact !== null) {
+        this.impactEnabled = savedImpact === '1';
+      }
 
       const savedArrowBoost = this.store.getItem('arrowBoost');
       if (savedArrowBoost !== null) this.arrowBoostEnabled = savedArrowBoost === '1';
@@ -671,7 +682,6 @@ class CyberSnakeGame {
       this.store.setItem('high', this.highScore.toString());
       this.store.setItem('theme', this.themeKey);
       this.store.setItem('ach', JSON.stringify([...this.unlockedAchievements]));
-      this.store.setItem('impact', this.impactEnabled ? '1' : '0');
       this.store.setItem('arrowBoost', this.arrowBoostEnabled ? '1' : '0');
       this.store.setItem('tune', JSON.stringify(this.tuning));
       this.store.setItem('rivalry', this.rivalry);
@@ -739,16 +749,20 @@ class CyberSnakeGame {
 
   // --- IMPACT / GAME FEEL ---
 
+  // Motion and impact follow the hub's settings (shell.js), live.
   initMotionPreference() {
-    const mql = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
-    this.reducedMotion = !!(mql && mql.matches);
-    this.updateMotionScale();
-    if (mql && mql.addEventListener) {
-      mql.addEventListener('change', (e) => {
-        this.reducedMotion = e.matches;
+    if (this.shell) {
+      this.reducedMotion = this.shell.reducedMotion;
+      this.linkOffs.push(this.shell.on('motion', (reduced) => {
+        this.reducedMotion = reduced;
         this.updateMotionScale();
-      }, { signal: this.listeners.signal });
+      }));
+      this.linkOffs.push(this.shell.on('impact', (on) => this.applyImpact(on)));
+    } else {
+      const mql = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+      this.reducedMotion = !!(mql && mql.matches);
     }
+    this.updateMotionScale();
   }
 
   updateMotionScale() {
@@ -756,13 +770,17 @@ class CyberSnakeGame {
   }
 
   setImpactEnabled(val) {
+    if (this.shell) this.shell.setImpact(val); // comes back through applyImpact
+    else this.applyImpact(val);
+  }
+
+  applyImpact(val) {
     this.impactEnabled = !!val;
     if (!this.impactEnabled) {
       this.hitStop = 0;
       this.slowMo = 0;
     }
     this.updateMotionScale();
-    this.saveStorage();
     this.updateSettingsUI();
   }
 
@@ -4230,7 +4248,6 @@ class CyberSnakeGame {
     safeBind('btn-start-game', 'click', () => this.startGame());
     safeBind('btn-fullscreen', 'click', () => this.toggleFullscreen());
     safeBind('btn-press-launch', 'click', () => this.startGame());
-    safeBind('settings-fullscreen', 'click', () => this.toggleFullscreen());
 
     // Session Report menu
     document.querySelectorAll('#gameover-menu-list .command-menu-item').forEach((item, idx) => {
@@ -4390,21 +4407,6 @@ class CyberSnakeGame {
         this.difficulty = btn.dataset.diff;
       }, { signal: this.listeners.signal });
     });
-
-    // Settings switches
-    const musicCheckbox = document.getElementById('toggle-music');
-    if (musicCheckbox) {
-      musicCheckbox.addEventListener('change', (e) => {
-        window.soundEngine.setAmbientEnabled(e.target.checked);
-      }, { signal: this.listeners.signal });
-    }
-
-    const impactCheckbox = document.getElementById('toggle-impact');
-    if (impactCheckbox) {
-      impactCheckbox.addEventListener('change', (e) => {
-        this.setImpactEnabled(e.target.checked);
-      }, { signal: this.listeners.signal });
-    }
   }
 
   // Only one console screen is visible at a time
@@ -4453,20 +4455,12 @@ class CyberSnakeGame {
   adjustSettingsValue(delta) {
     const key = this.settingsKeys[this.settingsRowIndex];
     if (!key) return;
-    // The sound row confirms after the change, so you hear the new profile.
-    if (key !== 'sfx') window.soundEngine.playMenuSelect();
+    window.soundEngine.playMenuSelect();
 
-    if (key === 'sfx') {
-      window.soundEngine.cycleProfile(delta);
-      window.soundEngine.playMenuSelect();
-    } else if (key === 'music') {
-      const el = document.getElementById('toggle-music');
-      if (el) {
-        el.checked = !el.checked;
-        el.dispatchEvent(new Event('change'));
-      }
-    } else if (key === 'impact') {
-      this.setImpactEnabled(!this.impactEnabled);
+    if (key === 'system') {
+      // The hub's page opens over this menu; Esc there comes back here.
+      if (this.shell && this.shell.settings) this.shell.settings.show();
+      return;
     } else if (key === 'arrowBoost') {
       this.arrowBoostEnabled = !this.arrowBoostEnabled;
       this.saveStorage();
@@ -4476,10 +4470,6 @@ class CyberSnakeGame {
       this.applyTheme(keys[(idx + delta + keys.length) % keys.length]);
       this.updateLanguageUI();
       this.draw();
-    } else if (key === 'lang') {
-      this.setLanguage(this.lang === 'az' ? 'en' : 'az');
-    } else if (key === 'fullscreen') {
-      this.toggleFullscreen();
     } else if (key === 'rivalry') {
       const levels = Object.keys(RivalBrain.RIVALRY);
       const idx = levels.indexOf(this.rivalry);
@@ -4495,14 +4485,11 @@ class CyberSnakeGame {
   }
 
   cycleSettingByAction(action) {
-    if (action === 'cycle-sound') {
-      this.settingsRowIndex = 0;
+    if (action === 'open-system') {
+      this.settingsRowIndex = this.settingsKeys.indexOf('system');
       this.adjustSettingsValue(1);
     } else if (action === 'cycle-theme') {
-      this.settingsRowIndex = 3;
-      this.adjustSettingsValue(1);
-    } else if (action === 'cycle-lang') {
-      this.settingsRowIndex = 4;
+      this.settingsRowIndex = this.settingsKeys.indexOf('theme');
       this.adjustSettingsValue(1);
     } else if (action === 'cycle-arrow-boost') {
       this.settingsRowIndex = this.settingsKeys.indexOf('arrowBoost');
@@ -4514,31 +4501,16 @@ class CyberSnakeGame {
   }
 
   updateSettingsUI() {
-    const impactToggle = document.getElementById('toggle-impact');
-    if (impactToggle) impactToggle.checked = this.impactEnabled;
-    const musicToggle = document.getElementById('toggle-music');
-    if (musicToggle) musicToggle.checked = window.soundEngine.ambientEnabled;
-
     const rows = document.querySelectorAll('#settings-flat [data-setting-row]');
     rows.forEach((row, idx) => {
       row.classList.toggle('active', idx === this.settingsRowIndex);
       const key = row.dataset.settingKey;
       const chip = row.querySelector('.value-chip');
       if (!chip) return;
-      if (key === 'sfx') {
-        const t = I18N[this.lang] || I18N.az;
-        const profile = window.soundEngine.profile;
-        chip.textContent = t[`sound${profile.charAt(0).toUpperCase()}${profile.slice(1)}`];
-      } else if (key === 'music') {
-        chip.textContent = (window.soundEngine && window.soundEngine.ambientEnabled) ? 'ON' : 'OFF';
-      } else if (key === 'impact') {
-        chip.textContent = this.impactEnabled ? 'ON' : 'OFF';
-      } else if (key === 'arrowBoost') {
+      if (key === 'arrowBoost') {
         chip.textContent = this.arrowBoostEnabled ? 'ON' : 'OFF';
       } else if (key === 'theme') {
         chip.textContent = THEMES[this.themeKey] ? THEMES[this.themeKey].name : this.themeKey;
-      } else if (key === 'lang') {
-        chip.textContent = this.lang.toUpperCase();
       } else if (key === 'rivalry') {
         const t = I18N[this.lang] || I18N.az;
         chip.textContent = t[`rivalry${this.rivalry.charAt(0).toUpperCase()}${this.rivalry.slice(1)}`];

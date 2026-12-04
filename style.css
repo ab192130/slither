@@ -332,10 +332,15 @@ body {
   .ide-panel { display: none; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ide-panel, .agent-feed, .af-bar i, .af-meter, .af-chev, .af-row { transition: none; }
-  .af-row.is-flash { animation: none; }
-}
+/* Reduced motion: <html data-motion> (shell/shell.js), not the media query, so the hub setting can override the OS. */
+:root[data-motion="reduce"] .ide-panel,
+:root[data-motion="reduce"] .agent-feed,
+:root[data-motion="reduce"] .af-bar i,
+:root[data-motion="reduce"] .af-meter,
+:root[data-motion="reduce"] .af-chev,
+:root[data-motion="reduce"] .af-row { transition: none; }
+:root[data-motion="reduce"] .af-row.is-flash { animation: none; }
+
 
 /* ===========================================================
    SHELL UI — splash, first run, home, coach marks.
@@ -563,11 +568,13 @@ body {
   .home-tile { flex-basis: 150px; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ob-center, .coach { animation: none; }
-  .ob-live.is-wait i { animation: none; }
-  .home-tile, .home-backdrop { transition: none; }
-}
+/* Reduced motion: <html data-motion> (shell/shell.js), not the media query, so the hub setting can override the OS. */
+:root[data-motion="reduce"] .ob-center,
+:root[data-motion="reduce"] .coach { animation: none; }
+:root[data-motion="reduce"] .ob-live.is-wait i { animation: none; }
+:root[data-motion="reduce"] .home-tile,
+:root[data-motion="reduce"] .home-backdrop { transition: none; }
+
 
 /* --- app bar: the window's own title bar ----------------------- */
 .app-bar {
@@ -666,6 +673,68 @@ body:not(.is-desktop) .app-bar { padding-right: 10px; }
   opacity: 0; transition: opacity 500ms ease;
 }
 .home-live.is-on { opacity: 1; }
-@media (prefers-reduced-motion: reduce) {
-  .home-live { transition: none; }
+/* Reduced motion: <html data-motion> (shell/shell.js), not the media query, so the hub setting can override the OS. */
+:root[data-motion="reduce"] .home-live { transition: none; }
+
+/* --- settings: the hub's one page (shell/settings.js) ------------- */
+.settings {
+  position: absolute; inset: 0;
+  z-index: 250; /* above the home (200), below the door (300) */
+  background: var(--s-bg);
+  overflow: auto;
+  opacity: 0;
+  transition: opacity 160ms ease-out;
 }
+.settings.is-visible { opacity: 1; }
+:root[data-motion="reduce"] .settings { transition: none; }
+.set-main { max-width: 560px; margin: 0 auto; padding: 40px 24px 60px; }
+.set-top { display: flex; align-items: baseline; justify-content: space-between; }
+.set-top h1 { margin: 0; font: 500 20px/1.2 'Geist', sans-serif; letter-spacing: -0.01em; color: var(--s-t1); }
+.set-esc { font: 400 11px/1 'Geist', sans-serif; color: var(--s-t3); }
+.set-esc kbd { font: inherit; color: var(--s-t2); background: var(--s-panel-2); border-radius: 4px; padding: 2px 5px; }
+.set-sec { margin: 28px 0 6px; font: 500 11px/1 'Geist', sans-serif; color: var(--s-t3); }
+.set-row {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 24px;
+  min-height: 44px; margin: 0 -12px; padding: 0 12px; border-radius: 8px;
+}
+.set-row + .set-row { box-shadow: inset 0 1px 0 var(--s-line); }
+.set-row.focus { background: var(--s-panel); box-shadow: none; }
+.set-row.focus + .set-row { box-shadow: none; }
+.set-label { font: 400 13px/1.3 'Geist', sans-serif; color: var(--s-t1); }
+.set-row.is-off .set-label { color: var(--s-t3); }
+.set-hint { min-height: 17px; margin-top: 12px; font: 400 12px/1.4 'Geist', sans-serif; color: var(--s-t3); }
+.set-hint:empty { margin-top: 0; min-height: 0; }
+
+.set-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 7px; background: var(--s-panel-2); }
+.set-seg button {
+  border: 0; border-radius: 5px; padding: 6px 11px; background: none; cursor: pointer;
+  font: 500 12px/1 'Geist', sans-serif; color: var(--s-t2);
+}
+.set-seg button:hover { color: var(--s-t1); }
+.set-seg button.on { background: #3a3a3e; color: var(--s-t1); }
+
+.set-slider { display: inline-flex; align-items: center; gap: 12px; }
+.set-slider input {
+  -webkit-appearance: none; appearance: none; width: 168px; height: 4px; margin: 0;
+  border-radius: 2px; cursor: pointer;
+  background: linear-gradient(to right, #d4d4d8 var(--fill, 0%), var(--s-panel-2) var(--fill, 0%));
+}
+.set-slider input::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #f4f4f5; border: 0;
+}
+.set-slider input::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #f4f4f5; border: 0; }
+.set-slider input:disabled { opacity: 0.35; cursor: default; }
+.set-num { width: 28px; text-align: right; font: 400 12px/1 'Geist Mono', 'Geist', monospace; color: var(--s-t2); }
+
+.set-switch {
+  position: relative; width: 30px; height: 18px; padding: 0; border: 0; border-radius: 9px;
+  background: var(--s-panel-2); cursor: pointer;
+}
+.set-switch::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: #8a8a90; transition: left 120ms ease;
+}
+.set-switch.on { background: #e4e4e7; }
+.set-switch.on::after { left: 14px; background: #111; }
+.set-switch:disabled { opacity: 0.35; cursor: default; }
+:root[data-motion="reduce"] .set-switch::after { transition: none; }

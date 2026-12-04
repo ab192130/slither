@@ -4,7 +4,12 @@
   "description": "Dev tooling only: the app itself runs without a build or dependencies.",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "sync": "node sync-app.js"
+    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "sync": "node sync-app.js",
+    "build": "npm run sync && cargo build --release --manifest-path src-tauri/Cargo.toml",
+    "build:dev": "npm run sync && cargo build --manifest-path src-tauri/Cargo.toml",
+    "run": "npm run build && .\\src-tauri\\target\\release\\slither-agent-link.exe",
+    "dev": "npm run build:dev && .\\src-tauri\\target\\debug\\slither-agent-link.exe"
   },
   "devDependencies": {
     "puppeteer-core": "^24.0.0"
