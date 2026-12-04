@@ -134,7 +134,7 @@ function tokenRate() {
   return Math.round(tokenHistory.reduce((a, x) => a + x.out, 0) / (TOKEN_WINDOW_MS / 1000));
 }
 
-function ensureSession(id, meta) {
+function ensureSession(id, meta, silent) {
   let s = sessions.get(id);
   if (!s) {
     s = {
@@ -156,7 +156,11 @@ function ensureSession(id, meta) {
       calls: new Set()      // tool calls already announced (one use per call)
     };
     sessions.set(id, s);
-    emit('session.start', { session: id, name: s.name, sub: s.sub, source: s.source });
+    // A session the registry/scan finds at boot is history, not a live start:
+    // the client must not celebrate it.
+    const data = { session: id, name: s.name, sub: s.sub, source: s.source };
+    if (silent) data.silent = true;
+    emit('session.start', data);
   }
   return s;
 }
@@ -272,7 +276,7 @@ function syncRegistry() {
   for (const [id, meta] of next) registry.set(id, meta);
 
   for (const [id, meta] of next) {
-    const s = ensureSession(id, { fullId: id, name: meta.name, project: meta.project, source: 'claude' });
+    const s = ensureSession(id, { fullId: id, name: meta.name, project: meta.project, source: 'claude' }, true);
     if (meta.name) s.name = meta.name;
     if (meta.project) s.project = meta.project;
     s.lastSeen = Math.max(s.lastSeen, meta.updatedAt || 0);
@@ -433,7 +437,7 @@ async function syncOpenCodeSessions() {
     });
   }
   for (const [id, meta] of reg) {
-    const created = ensureSession(id, { fullId: meta.raw, name: meta.name, project: meta.project, source: 'opencode', sub: meta.sub });
+    const created = ensureSession(id, { fullId: meta.raw, name: meta.name, project: meta.project, source: 'opencode', sub: meta.sub }, true);
     const s = sessions.get(id);
     if (created) {
       s.updatedAt = meta.updated;
@@ -566,17 +570,18 @@ function syncOpenCodeDb() {
 
   for (const row of live) {
     const id = sessionId('opencode', row.id);
-    const created = ensureSession(id, {
+    // Only an unfinished turn keeps a rival in the arena. An `idle` message
+    // or `finish:"stop"` sends it away right after the work is done.
+    const work = working.get(id) !== false;
+    // A live turn is a real start; an idle session found at boot is not.
+    ensureSession(id, {
       fullId: row.id,
       name: String(row.title || id).slice(0, 48),
       project: projectLabel(row.directory || ''),
       sub: !!row.parent_id,
       source: 'opencode'
-    });
+    }, !work);
     const s = sessions.get(id);
-    // Only an unfinished turn keeps a rival in the arena. An `idle` message
-    // or `finish:"stop"` sends it away right after the work is done.
-    const work = working.get(id) !== false;
     s.updatedAt = Math.max(s.updatedAt || 0, row.time_updated || 0);
     s.lastSeen = work ? now : Math.min(row.time_updated || 0, now - SESSION_IDLE_MS - 1);
     if (work) {
@@ -654,7 +659,7 @@ async function syncCodexSessions() {
     reg.set(id, { raw, name, project });
   }
   for (const [id, meta] of reg) {
-    const created = ensureSession(id, { fullId: meta.raw, name: meta.name, project: meta.project, source: 'codex' });
+    const created = ensureSession(id, { fullId: meta.raw, name: meta.name, project: meta.project, source: 'codex' }, true);
     if (created) sessions.get(id).lastSeen = Date.now() - SESSION_IDLE_MS - 1;
   }
   for (const [id, s] of sessions) {
