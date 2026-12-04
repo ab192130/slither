@@ -38,6 +38,9 @@ test('a swapped-out game leaves no DOM, listeners, subscriptions or sound', asyn
       ambient: a.isAmbientPlaying, boost: !!a.boostLoop
     });
     a.setProfile('full'); a.applyAmbient(true); a.ensureContext();
+    // Home has already warmed snake behind it: swap it out first, so the
+    // counted mount below is a fresh one.
+    window.Shell.start('stub'); await wait(DOOR);
     window.Shell.start('snake'); await wait(DOOR);
     window.game.startGame(); await wait(300);
     a.startBoostLoop(); await wait(100);

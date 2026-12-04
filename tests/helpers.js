@@ -68,7 +68,8 @@ async function openHub(browser, { reducedMotion = true } = {}) {
   await page.goto(PAGE);
   await page.evaluate(() => window.HubStorage.shell.setItem('seen.welcome', '1'));
   await page.reload();
-  await page.waitForFunction(() => window.Shell && window.Shell.home);
+  // Booted: the splash covers the window (and takes clicks) until it is removed.
+  await page.waitForFunction(() => window.Shell && window.Shell.home && !document.getElementById('boot'));
   await page.evaluate(STUB);
   return { page, errors };
 }
