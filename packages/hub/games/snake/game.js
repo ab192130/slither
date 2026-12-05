@@ -54,7 +54,6 @@ const I18N = {
     survivalTime: "Müddət",
     howToPlay: "[WASD] və ya [Oxlar] hərəkət. [Space] və ya istiqaməti iki dəfə basıb tutaraq Turbo. [P] Fasilə.",
     touchTip: "Sürüşdürün və ya toxunma düymələrindən istifadə edin.",
-    achUnlocked: "Nailiyyət Əldə Edildi",
     powerupSpeed: "SÜRƏT DALĞASI",
     powerupFreeze: "KRYO DONMA",
     powerupMagnet: "KVANT MAQNİTİ",
@@ -196,7 +195,6 @@ const I18N = {
     survivalTime: "Duration",
     howToPlay: "[WASD / Arrows] to steer. [Space] or double-tap a direction and hold for Turbo. [P] Pause.",
     touchTip: "Swipe or use subtle touch controls.",
-    achUnlocked: "Milestone Reached",
     powerupSpeed: "VELOCITY SURGE",
     powerupFreeze: "CRYO FLUX",
     powerupMagnet: "QUANTUM MAGNET",
@@ -526,7 +524,6 @@ class CyberSnakeGame {
     this.isBoosting = false;
     this.boostEnergy = 100;
     this.maxBoostEnergy = 100;
-    this.boostUsesCount = 0;
     this.boost = new BoostSystem(this);
     this.lastInterval = 0;
     // Space, touch and double-tapped arrows share one hold-to-boost system.
@@ -2218,7 +2215,6 @@ class CyberSnakeGame {
     this.comboTimer = 0;
     this.maxSessionCombo = 1;
     this.boostEnergy = this.maxBoostEnergy;
-    this.boostUsesCount = 0;
     this.boost.reset();
     this.boostHoldOwner = null;
     this.lastInterval = 0;

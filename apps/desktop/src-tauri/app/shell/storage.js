@@ -26,7 +26,6 @@
     slither_agent_url: 'shell.agent.url',
     slither_high: 'games.snake.high',
     slither_theme: 'games.snake.theme',
-    slither_ach: 'games.snake.ach',
     slither_impact: 'games.snake.impact',
     slither_arrow_boost: 'games.snake.arrowBoost',
     slither_rivalry: 'games.snake.rivalry',

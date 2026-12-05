@@ -92,7 +92,6 @@ class BoostSystem {
       const c = game.cellSize;
       game.applyImpact('turbo', (game.snake[0].x + 0.5) * c, (game.snake[0].y + 0.5) * c, game.dir);
     }
-    game.boostUsesCount++;
   }
 
   flameOut() {

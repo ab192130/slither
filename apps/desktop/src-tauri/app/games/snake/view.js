@@ -1,6 +1,6 @@
 /**
  * SLITHER — the game's DOM: arena canvas, HUD, menus, reports, mobile
- * controls, the milestone toast and the feel tuner. The module's mount()
+ * controls and the feel tuner. The module's mount()
  * puts it into the shell's game root and unmount() takes it out, so nothing
  * of the game is left in the page once another game is mounted.
  */
