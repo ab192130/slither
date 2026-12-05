@@ -378,9 +378,13 @@ const TAP_DIRS = {
 // Fixed logical arena (cells). Landscape is long x short; portrait swaps them.
 // Every balance number assumes this size, so it does not follow the window.
 const ARENA_GRID = { long: 40, short: 24 };
-// Height (px) reserved above the arena for the HUD band: top margin + band +
-// gap. Mirrors #hud --hud-h / --hud-gap in style.css (desktop, then <=640px).
-const HUD_BAND = { full: 56, compact: 48 };
+// HUD band above the arena: its height and the gap to the arena. Mirrors
+// #hud --hud-h / --hud-gap in style.css (desktop, then <=640px).
+const HUD_STRIP = { full: { h: 40, gap: 8 }, compact: { h: 36, gap: 6 } };
+// Safe area: the arena and its HUD never touch the window edge. The margin
+// grows with the screen (3% of the shorter side) within 16..40 px, and sits
+// inside any device safe-area inset (notch, rounded corners).
+const SAFE_MARGIN = { min: 16, max: 40, ratio: 0.03 };
 // Cryo Flux only enters the pickup pool once the snake is this long
 // (~10% of the arena); it then stays available for the rest of the run.
 const CRYO_UNLOCK_LENGTH = 100;
@@ -668,6 +672,26 @@ class CyberSnakeGame {
     } catch (e) {}
   }
 
+  // Device safe-area insets (CSS env()), read through a hidden probe that
+  // lives in the game root, so unmount takes it away with the rest.
+  safeAreaInsets() {
+    const root = this.root;
+    if (!root) return { top: 0, right: 0, bottom: 0, left: 0 };
+    let probe = this.safeProbe;
+    if (!probe || !probe.isConnected) {
+      probe = document.createElement('div');
+      probe.setAttribute('aria-hidden', 'true');
+      probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;width:0;height:0;' +
+        'padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) ' +
+        'env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);';
+      root.appendChild(probe);
+      this.safeProbe = probe;
+    }
+    const cs = getComputedStyle(probe);
+    const px = (v) => parseFloat(v) || 0;
+    return { top: px(cs.paddingTop), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), left: px(cs.paddingLeft) };
+  }
+
   resizeCanvas() {
     const container = this.root;
     // On narrow screens the touch controls take their own band under the arena.
@@ -676,9 +700,17 @@ class CyberSnakeGame {
     const width = Math.max(240, Math.floor((container && container.clientWidth) || window.innerWidth || 800));
     const height = Math.max(240, Math.floor(((container && container.clientHeight) || window.innerHeight || 800) - padH));
 
-    // The HUD owns a band above the arena and never covers play.
-    const band = width <= 640 ? HUD_BAND.compact : HUD_BAND.full;
-    const availH = Math.max(120, height - band);
+    // Safe area on every side, then the HUD band above the arena; the HUD
+    // never covers play.
+    const inset = this.safeAreaInsets();
+    const margin = Math.round(Math.min(SAFE_MARGIN.max,
+      Math.max(SAFE_MARGIN.min, Math.min(width, height) * SAFE_MARGIN.ratio)));
+    const strip = width <= 640 ? HUD_STRIP.compact : HUD_STRIP.full;
+    const band = strip.h + strip.gap;
+    const padL = inset.left + margin;
+    const padT = inset.top + margin + band;
+    const availW = Math.max(120, width - padL - inset.right - margin);
+    const availH = Math.max(120, height - padT - inset.bottom - margin);
 
     // The world is a fixed grid: the window only changes how big a cell is
     // drawn, never how many there are. Desktop is always landscape, however
@@ -689,7 +721,7 @@ class CyberSnakeGame {
     let portrait = this.gridHeight > this.gridWidth;
     if (!inRun || this.gridWidth !== ARENA_GRID.long && this.gridWidth !== ARENA_GRID.short) {
       const touch = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-      portrait = touch && availH > width;
+      portrait = touch && availH > availW;
     }
     const cols = portrait ? ARENA_GRID.short : ARENA_GRID.long;
     const rows = portrait ? ARENA_GRID.long : ARENA_GRID.short;
@@ -699,7 +731,7 @@ class CyberSnakeGame {
 
     // Whole device pixels per cell keep the grid crisp; the leftover space
     // letterboxes evenly around the arena.
-    const cellPx = Math.max(4, Math.floor(Math.min(width * this.dpr / cols, availH * this.dpr / rows)));
+    const cellPx = Math.max(4, Math.floor(Math.min(availW * this.dpr / cols, availH * this.dpr / rows)));
     this.cellSize = cellPx;
     this.canvas.width = cellPx * cols;
     this.canvas.height = cellPx * rows;
@@ -707,8 +739,8 @@ class CyberSnakeGame {
     const cssH = this.canvas.height / this.dpr;
     this.canvas.style.width = `${cssW}px`;
     this.canvas.style.height = `${cssH}px`;
-    const left = Math.round((width - cssW) / 2);
-    const top = Math.round(band + (availH - cssH) / 2);
+    const left = Math.round(padL + (availW - cssW) / 2);
+    const top = Math.round(padT + (availH - cssH) / 2);
     this.canvas.style.left = `${left}px`;
     this.canvas.style.top = `${top}px`;
     // The HUD band lines up with the arena it describes (style.css #hud).

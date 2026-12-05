@@ -25,7 +25,7 @@
 /* ===========================================================
    HUD — three zones: identity / state / resources.
    Decorative, never interactive: the arena owns every pointer event.
-   Sits in its own band above the arena (HUD_BAND in game.js), never over play.
+   Sits in its own band above the arena (HUD_STRIP in game.js), never over play.
    =========================================================== */
 #hud {
   position: absolute;
