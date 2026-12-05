@@ -93,7 +93,6 @@ class BoostSystem {
       game.applyImpact('turbo', (game.snake[0].x + 0.5) * c, (game.snake[0].y + 0.5) * c, game.dir);
     }
     game.boostUsesCount++;
-    if (game.boostUsesCount >= 5) game.unlockAchievement('ach_turbo');
   }
 
   flameOut() {

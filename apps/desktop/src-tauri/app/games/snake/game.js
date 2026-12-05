@@ -30,7 +30,6 @@ const I18N = {
     mainMenu: "MENYU",
     settings: "Tənzimləmələr",
     systemSettings: "Sistem ayarları",
-    achievements: "Nailiyyətlər",
     sound: "Səs Effektləri",
     soundOff: "BAĞLI",
     soundQuiet: "SAKİT",
@@ -148,18 +147,6 @@ const I18N = {
       on: "Divarın və öz gövdəsinin içindən keçir",
       off: "Faza bitdi: toqquşma yenə ölümcüldür"
     },
-    // Clean achievement badges
-    ach_first_bite: { title: "İlk Zərrə", desc: "İlk kvant zərrəsini mənimsə" },
-    ach_score_100: { title: "Dəqiqlik 100", desc: "100 xal baryerini keç" },
-    ach_score_500: { title: "Kinetik Usta", desc: "500 xal baryerini keç" },
-    ach_score_1000: { title: "Mütləq Zirvə", desc: "1,000 xala çat" },
-    ach_len_25: { title: "Genişlənmə", desc: "25 vahid uzunluğa çat" },
-    ach_len_50: { title: "Nəhəng İpək", desc: "50 vahid uzunluğa çat" },
-    ach_combo_3: { title: "Ritm Axını", desc: "3x çarpan əldə et" },
-    ach_combo_5: { title: "Maksimal Takt", desc: "5x maksimum çarpana çat" },
-    ach_freeze: { title: "Sıfır Hərarət", desc: "Kryo kristalını mənimsə" },
-    ach_ghost: { title: "Kvant Boşluğu", desc: "Spektral faza ilə gövdədən keç" },
-    ach_turbo: { title: "Hiper Sürət", desc: "Turbo gücündən 5 dəfə istifadə et" }
   },
   en: {
     title: "SLITHER",
@@ -185,7 +172,6 @@ const I18N = {
     mainMenu: "MENU",
     settings: "Preferences",
     systemSettings: "System settings",
-    achievements: "Achievements",
     sound: "Sound Effects",
     soundOff: "OFF",
     soundQuiet: "QUIET",
@@ -301,18 +287,7 @@ const I18N = {
       pre: "Collect the phase",
       on: "Passes through the wall and its own body",
       off: "Phase over: collisions are lethal again"
-    },
-    ach_first_bite: { title: "First Mote", desc: "Absorb your initial quantum mote" },
-    ach_score_100: { title: "Precision 100", desc: "Cross the 100-point threshold" },
-    ach_score_500: { title: "Kinetic Master", desc: "Cross the 500-point threshold" },
-    ach_score_1000: { title: "Singularity", desc: "Reach 1,000 points" },
-    ach_len_25: { title: "Extension", desc: "Reach a length of 25" },
-    ach_len_50: { title: "Colossus", desc: "Reach a length of 50" },
-    ach_combo_3: { title: "Cadence", desc: "Sustain a 3x multiplier" },
-    ach_combo_5: { title: "Peak Flow", desc: "Reach the 5x max multiplier" },
-    ach_freeze: { title: "Absolute Zero", desc: "Absorb a Cryo Flux crystal" },
-    ach_ghost: { title: "Quantum Tunnel", desc: "Phase through tail with Spectral power" },
-    ach_turbo: { title: "Hypersonic", desc: "Activate Turbo 5 times" }
+    }
   }
 };
 
@@ -560,7 +535,6 @@ class CyberSnakeGame {
 
     // Active powerups
     this.activePowerups = { speed: 0, freeze: 0, magnet: 0, ghost: 0 };
-    this.unlockedAchievements = new Set();
 
     // Impact / game-feel state
     this.impactEnabled = true;
@@ -600,7 +574,6 @@ class CyberSnakeGame {
     this.activeScreen = null;
     this.screenReturnTo = 'start';
     this.codexIndex = 0;
-    this.achievementIndex = 0;
     this.settingsRowIndex = 0;
     // Sound, language, fullscreen, motion and impact live in the hub's
     // settings (shell/settings.js); the 'system' row opens them.
@@ -659,10 +632,8 @@ class CyberSnakeGame {
       const shellLang = this.shell ? this.shell.lang : null;
       if (shellLang && I18N[shellLang]) this.lang = shellLang;
 
-      const savedAchs = this.store.getItem('ach');
-      if (savedAchs) {
-        JSON.parse(savedAchs).forEach(id => this.unlockedAchievements.add(id));
-      }
+      // Achievements were removed; drop what an older build saved.
+      this.store.removeItem('ach');
 
       // Impact is the hub's setting now. A value this game stored before
       // moves to the shell once, if the player has not chosen there yet.
@@ -694,7 +665,6 @@ class CyberSnakeGame {
     try {
       this.store.setItem('high', this.highScore.toString());
       this.store.setItem('theme', this.themeKey);
-      this.store.setItem('ach', JSON.stringify([...this.unlockedAchievements]));
       this.store.setItem('arrowBoost', this.arrowBoostEnabled ? '1' : '0');
       this.store.setItem('tune', JSON.stringify(this.tuning));
       this.store.setItem('rivalry', this.rivalry);
@@ -826,7 +796,7 @@ class CyberSnakeGame {
   impactFatigue(type) {
     const window = {
       core: 0.18, solar: 0.6, powerup: 0.5, turbo: 0.5,
-      achievement: 0.45, spawn: 0.6, death: 0.4
+      spawn: 0.6, death: 0.4
     }[type] || 0.3;
     const f = (this.impactCooldowns[type] || 0) > 0 ? 0.45 : 1;
     this.impactCooldowns[type] = window;
@@ -878,10 +848,6 @@ class CyberSnakeGame {
         P.punchZoom(0.006 * Z);
         P.addPostFx(0.22 * X, 0.2 * X);
         break;
-      case 'achievement':
-        P.addTrauma(0.07 * A, 5.0 * D);
-        P.addFlash(this.theme.accent, 0.07 * L, 15);
-        break;
       case 'spawn':
         P.addTrauma(0.18 * A, 3.2 * D);
         P.punchZoom(0.022 * Z);
@@ -915,7 +881,7 @@ class CyberSnakeGame {
   pulseHaptics(type, fatigue = 1, severity = 1) {
     const base = {
       core: 8, solar: 22, powerup: 16, turbo: 10,
-      achievement: 12, spawn: 16, death: 70, nearMiss: 14,
+      spawn: 16, death: 70, nearMiss: 14,
       boostEmpty: 22, boostDenied: 6
     }[type] || 10;
     const scale = (0.5 + 0.5 * fatigue) * (type === 'nearMiss' ? (0.3 + 0.7 * severity) : 1);
@@ -1307,8 +1273,6 @@ class CyberSnakeGame {
     if (this.activeScreen === 'codex-modal') {
       this.renderCodexList();
       this.updateCodexDetail();
-    } else if (this.activeScreen === 'achievements-modal') {
-      this.showAchievementsModal(true);
     } else if (this.activeScreen === 'settings-modal') {
       this.updateSettingsUI();
     } else if (this.activeScreen === 'game-over-modal') {
@@ -1320,7 +1284,7 @@ class CyberSnakeGame {
 
   navigateMenu(delta) {
     window.soundEngine.playMenuMove();
-    const count = 8;
+    const count = 7;
     this.menuIndex = (this.menuIndex + delta + count) % count;
     this.updateMenuUI();
   }
@@ -1362,16 +1326,13 @@ class CyberSnakeGame {
       case 3: // KODEX
         this.showCodexModal();
         break;
-      case 4: // NAİLİYYƏTLƏR
-        this.showAchievementsModal();
-        break;
-      case 5: // TƏNZİMLƏMƏLƏR
+      case 4: // TƏNZİMLƏMƏLƏR
         this.openScreen('settings-modal');
         break;
-      case 6: // FULLSCREEN
+      case 5: // FULLSCREEN
         this.toggleFullscreen();
         break;
-      case 7: // ANA SƏHİFƏ
+      case 6: // ANA SƏHİFƏ
         this.openHome();
         break;
     }
@@ -1560,7 +1521,7 @@ class CyberSnakeGame {
     if (!playing) this.particles.spawnFloatingText(px, py - this.cellSize * 1.7, 'SESSION COMPLETE', '#fbbf24', 12);
     if (canCelebrate) {
       this.slowMo = Math.max(this.slowMo, 0.12);
-      if (window.soundEngine && window.soundEngine.isFull) window.soundEngine.playAchievement();
+      if (window.soundEngine && window.soundEngine.isFull) window.soundEngine.playSessionComplete();
     }
   }
 
@@ -1586,7 +1547,7 @@ class CyberSnakeGame {
     if (maySound) {
       this.lastBeatSoundAt = performance.now();
       if (window.soundEngine && window.soundEngine.isFull) {
-        if (ends) window.soundEngine.playAchievement();
+        if (ends) window.soundEngine.playSessionComplete();
         else window.soundEngine.playPowerup('flux');
       }
     }
@@ -2634,7 +2595,7 @@ class CyberSnakeGame {
   }
 
   // Also run by CodexDemo (codex-demo.js) on its own state. Keep side effects
-  // behind this.handleEatFood / triggerDeath / unlockAchievement so the demo
+  // behind this.handleEatFood / triggerDeath so the demo
   // can stay silent and never reach the live run.
   step() {
     if (this.inputQueue.length > 0) {
@@ -2687,13 +2648,6 @@ class CyberSnakeGame {
           return;
         }
       }
-    } else {
-      for (let i = 0; i < this.snake.length; i++) {
-        if (this.snake[i].x === newHead.x && this.snake[i].y === newHead.y) {
-          this.unlockAchievement('ach_ghost');
-          break;
-        }
-      }
     }
 
     this.snake.unshift(newHead);
@@ -2718,7 +2672,6 @@ class CyberSnakeGame {
 
   handleEatFood(food) {
     this.foodEatenCount++;
-    this.unlockAchievement('ach_first_bite');
 
     const cellPx = this.cellSize;
     const pxX = (food.x + 0.5) * cellPx;
@@ -2729,8 +2682,6 @@ class CyberSnakeGame {
     this.syncComboIntensity();
     if (this.combo > this.maxSessionCombo) {
       this.maxSessionCombo = this.combo;
-      if (this.combo >= 3) this.unlockAchievement('ach_combo_3');
-      if (this.combo >= 5) this.unlockAchievement('ach_combo_5');
     }
 
     const effect = PICKUP_EFFECTS[food.type] || PICKUP_EFFECTS.core;
@@ -2765,7 +2716,6 @@ class CyberSnakeGame {
         this.activePowerups.freeze = effect.duration;
         pickupKey = 'freeze';
         label = I18N[this.lang].powerupFreeze;
-        this.unlockAchievement('ach_freeze');
         this.applyImpact('powerup', pxX, pxY, this.dir, 'flux');
         break;
 
@@ -2792,12 +2742,6 @@ class CyberSnakeGame {
 
     const scoreAdd = basePts * this.combo * (this.activePowerups.speed > 0 ? 2 : 1);
     this.score += scoreAdd;
-
-    if (this.score >= 100) this.unlockAchievement('ach_score_100');
-    if (this.score >= 500) this.unlockAchievement('ach_score_500');
-    if (this.score >= 1000) this.unlockAchievement('ach_score_1000');
-    if (this.snake.length >= 25) this.unlockAchievement('ach_len_25');
-    if (this.snake.length >= 50) this.unlockAchievement('ach_len_50');
 
     this.particles.spawnFoodBurst(pxX, pxY, particleColor, 18, 1.0);
     this.particles.spawnFloatingText(pxX, pxY - 12, label, particleColor, 12);
@@ -2966,29 +2910,6 @@ class CyberSnakeGame {
     window.soundEngine.playMenuSelect();
     if (this.gameOverMenuIndex === 0) this.startGame();
     else this.returnToMainMenu();
-  }
-
-  unlockAchievement(id) {
-    if (this.unlockedAchievements.has(id)) return;
-    this.unlockedAchievements.add(id);
-    this.saveStorage();
-    window.soundEngine.playAchievement();
-    this.applyImpact('achievement');
-
-    const t = I18N[this.lang];
-    const data = t[id] || { title: id, desc: '' };
-
-    const toast = document.getElementById('achievement-toast');
-    document.getElementById('ach-title').textContent = data.title;
-    document.getElementById('ach-desc').textContent = data.desc;
-
-    toast.classList.remove('hidden');
-    toast.classList.add('show');
-
-    setTimeout(() => {
-      toast.classList.remove('show');
-      setTimeout(() => toast.classList.add('hidden'), 350);
-    }, 3200);
   }
 
   loop(timestamp) {
@@ -4104,8 +4025,8 @@ class CyberSnakeGame {
       // A tap left over from a previous run must not arm turbo on restart.
       if (this.state !== 'PLAYING') dirTap = null;
 
-      // Active console screen (archive / milestones / preferences)
-      if (this.activeScreen === 'codex-modal' || this.activeScreen === 'achievements-modal' || this.activeScreen === 'settings-modal') {
+      // Active console screen (archive / preferences)
+      if (this.activeScreen === 'codex-modal' || this.activeScreen === 'settings-modal') {
         if (e.code === 'Escape' || e.code === 'KeyP') {
           e.preventDefault();
           this.closeScreen();
@@ -4119,17 +4040,6 @@ class CyberSnakeGame {
           } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
             e.preventDefault();
             this.navigateCodex(1);
-          }
-          return;
-        }
-
-        if (this.activeScreen === 'achievements-modal') {
-          if (e.code === 'KeyW' || e.code === 'ArrowUp') {
-            e.preventDefault();
-            this.navigateAchievements(-1);
-          } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
-            e.preventDefault();
-            this.navigateAchievements(1);
           }
           return;
         }
@@ -4398,21 +4308,6 @@ class CyberSnakeGame {
       }, { signal: this.listeners.signal });
     }
 
-    // Milestone tiles (delegated)
-    const achList = document.getElementById('achievements-list');
-    if (achList) {
-      achList.addEventListener('mouseover', (e) => {
-        const tile = e.target.closest ? e.target.closest('.achievement-tile') : null;
-        if (!tile) return;
-        const idx = Number(tile.dataset.achievementIndex);
-        if (this.achievementIndex !== idx) {
-          this.achievementIndex = idx;
-          window.soundEngine.playMenuMove();
-          this.updateAchievementUI();
-        }
-      }, { signal: this.listeners.signal });
-    }
-
     // Preferences flat list (delegated hover + click)
     const settingsFlat = document.getElementById('settings-flat');
     if (settingsFlat) {
@@ -4634,59 +4529,6 @@ class CyberSnakeGame {
     if (label) {
       label.textContent = `${String(this.settingsRowIndex + 1).padStart(2, '0')} / ${String(this.settingsKeys.length).padStart(2, '0')}`;
     }
-  }
-
-  // MILESTONE LOG
-  showAchievementsModal(silent = false) {
-    const listEl = document.getElementById('achievements-list');
-    if (!listEl) return;
-    listEl.innerHTML = '';
-
-    const t = I18N[this.lang];
-    const allAchs = [
-      'ach_first_bite', 'ach_score_100', 'ach_score_500', 'ach_score_1000',
-      'ach_len_25', 'ach_len_50', 'ach_combo_3', 'ach_combo_5',
-      'ach_freeze', 'ach_ghost', 'ach_turbo'
-    ];
-
-    allAchs.forEach((id, idx) => {
-      const data = t[id];
-      const isUnlocked = this.unlockedAchievements.has(id);
-
-      const tile = document.createElement('div');
-      tile.className = `achievement-tile ${isUnlocked ? 'unlocked' : 'locked'}`;
-      tile.dataset.achievementIndex = idx;
-      tile.innerHTML = `
-        <div class="tile-top">
-          <span>${String(idx + 1).padStart(2, '0')}</span>
-          <span>${isUnlocked ? 'COMPLETE' : 'LOCKED'}</span>
-        </div>
-        <div class="tile-name">${data.title}</div>
-        <div class="tile-desc">${data.desc}</div>
-      `;
-      listEl.appendChild(tile);
-    });
-
-    const done = allAchs.filter(id => this.unlockedAchievements.has(id)).length;
-    const progressEl = document.getElementById('ach-progress');
-    if (progressEl) progressEl.textContent = `${String(done).padStart(2, '0')} / ${String(allAchs.length).padStart(2, '0')}`;
-    const fill = document.getElementById('ach-progress-fill');
-    if (fill) fill.style.width = `${(done / allAchs.length) * 100}%`;
-
-    this.updateAchievementUI();
-    if (!silent) this.openScreen('achievements-modal');
-  }
-
-  navigateAchievements(delta) {
-    window.soundEngine.playMenuMove();
-    this.achievementIndex = (this.achievementIndex + delta + 11) % 11;
-    this.updateAchievementUI();
-  }
-
-  updateAchievementUI() {
-    document.querySelectorAll('#achievements-list .achievement-tile').forEach((tile, idx) => {
-      tile.classList.toggle('active', idx === this.achievementIndex);
-    });
   }
 
   // ENTITY ARCHIVE

@@ -59,8 +59,8 @@ test('a swapped-out game leaves no DOM, listeners, subscriptions or sound', asyn
   assert.deepEqual(errors, []);
 });
 
-test('swapping out mid-run, paused, after death, on a toast or in codex throws nothing', async () => {
-  for (const moment of ['playing', 'paused', 'death', 'toast', 'codex']) {
+test('swapping out mid-run, paused, after death, or in codex throws nothing', async () => {
+  for (const moment of ['playing', 'paused', 'death', 'codex']) {
     const { page, errors } = await openHub();
     await page.evaluate(async (DOOR, moment) => {
       const wait = (ms) => new Promise((res) => setTimeout(res, ms));
@@ -70,10 +70,9 @@ test('swapping out mid-run, paused, after death, on a toast or in codex throws n
       else { g.startGame(); await wait(300); }
       if (moment === 'paused') g.togglePause();
       if (moment === 'death') g.triggerDeath('wall');
-      if (moment === 'toast') g.unlockAchievement(Object.keys(g.achievements || {})[0]);
       await wait(50);
       window.Shell.start('stub');
-      await wait(4000); // past every deferred callback (game-over report, toast)
+      await wait(4000); // past every deferred callback (game-over report)
     }, DOOR, moment);
     await page.close();
     assert.deepEqual(errors, [], moment);
@@ -162,7 +161,7 @@ test('agent lifecycle beats stay out of the launcher and collapse in the menu', 
     const wait = (ms) => new Promise((res) => setTimeout(res, ms));
     const a = window.soundEngine;
     const calls = [];
-    for (const name of ['playAchievement', 'playPowerup', 'playImpact']) {
+    for (const name of ['playSessionComplete', 'playPowerup', 'playImpact']) {
       const orig = a[name].bind(a);
       a[name] = (...args) => { calls.push(name); return orig(...args); };
     }
@@ -189,7 +188,7 @@ test('agent lifecycle beats stay out of the launcher and collapse in the menu', 
   await page.close();
   assert.deepEqual(r.onHome, [], 'the home is silent');
   assert.deepEqual(r.turn, [], 'a turn boundary is not a session end');
-  assert.deepEqual(r.closed, ['playAchievement'], 'one cue, rate-limited');
+  assert.deepEqual(r.closed, ['playSessionComplete'], 'one cue, rate-limited');
   assert.deepEqual(r.silent, [], 'boot discovery is silent');
   assert.deepEqual(errors, []);
 });

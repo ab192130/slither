@@ -107,26 +107,20 @@ window.SNAKE_VIEW = `
                 <span class="cmd-text" data-i18n="codexTitle">KVANT KODEKSİ</span>
               </div>
 
-              <!-- 05: Milestones -->
-              <div class="command-menu-item" data-action="achievements" data-index="4">
-                <span class="cmd-cursor">▸</span>
-                <span class="cmd-text" data-i18n="achievements">NAİLİYYƏTLƏR</span>
-              </div>
-
-              <!-- 06: Preferences -->
-              <div class="command-menu-item" data-action="settings" data-index="5">
+              <!-- 05: Preferences -->
+              <div class="command-menu-item" data-action="settings" data-index="4">
                 <span class="cmd-cursor">▸</span>
                 <span class="cmd-text" data-i18n="settings">TƏNZİMLƏMƏLƏR</span>
               </div>
 
-              <!-- 07: Fullscreen Toggle -->
-              <div class="command-menu-item" data-action="fullscreen" data-index="6">
+              <!-- 06: Fullscreen Toggle -->
+              <div class="command-menu-item" data-action="fullscreen" data-index="5">
                 <span class="cmd-cursor">▸</span>
                 <span class="cmd-text"><span data-i18n="fullscreen">TAM EKRAN</span> [F]</span>
               </div>
 
-              <!-- 08: Back to the shell home screen -->
-              <div class="command-menu-item" data-action="games" data-index="7">
+              <!-- 07: Back to the shell home screen -->
+              <div class="command-menu-item" data-action="games" data-index="6">
                 <span class="cmd-cursor">▸</span>
                 <span class="cmd-text"><span data-i18n="menuGames">ANA SƏHİFƏ</span> [ESC]</span>
               </div>
@@ -323,31 +317,6 @@ window.SNAKE_VIEW = `
         </div>
       </div>
 
-      <!-- MILESTONE LOG -->
-      <div id="achievements-modal" class="game-modal console-screen hidden">
-        <div class="screen-container">
-          <div class="screen-header">
-            <div>
-              <div class="brand-eyebrow">MILESTONE LOG</div>
-              <h2 class="screen-title" data-i18n="achievements">NAİLİYYƏTLƏR</h2>
-            </div>
-            <div class="screen-status">
-              <span id="ach-progress">00 / 11</span>
-            </div>
-          </div>
-
-          <div class="screen-body">
-            <div class="ach-progress-track">
-              <div id="ach-progress-fill"></div>
-            </div>
-            <div class="achievement-grid" id="achievements-list"></div>
-          </div>
-
-          <div class="screen-footer">
-            <div class="footer-nav-hint">W/S SELECT • ESC BACK</div>
-          </div>
-        </div>
-      </div>
 
       <!-- PREFERENCES -->
       <div id="settings-modal" class="game-modal console-screen hidden">
@@ -425,14 +394,6 @@ window.SNAKE_VIEW = `
       </div>
     </div>
 
-  <!-- Milestone Notification Toast -->
-  <div id="achievement-toast" class="hidden">
-    <div style="width: 6px; height: 6px; border-radius: 50%; background: var(--accent);"></div>
-    <div>
-      <div id="ach-title" style="font-size: 11px; font-weight: 600; color: #fff;"></div>
-      <div id="ach-desc" style="font-size: 10px; color: var(--text-tertiary);"></div>
-    </div>
-  </div>
 
   <!-- Live Game-Feel Tuner (press [T]) -->
   <div id="tuning-panel" class="hidden">

@@ -5,8 +5,8 @@
  * CodexDemo runs the game's own step(), updateMagnetPull(), drawSnake() and
  * drawFoods() against its OWN state, so the demo cannot drift from gameplay.
  * It never touches the live run: no second CyberSnakeGame, no sound, score,
- * achievements, storage, HUD or announcements. The hooks those shared methods
- * call (handleEatFood, triggerDeath, unlockAchievement) are demo-local here.
+ * storage, HUD or announcements. The hooks those shared methods call
+ * (handleEatFood, triggerDeath) are demo-local here.
  *
  * Must load after game.js (it borrows CyberSnakeGame.prototype methods).
  */
@@ -294,8 +294,6 @@ class CodexDemo {
     this.particles.spawnFoodBurst((hit.x + 0.5) * cell, (hit.y + 0.5) * cell, '#ef4444', 22, 1.0);
     this.particles.spawnShockwave((hit.x + 0.5) * cell, (hit.y + 0.5) * cell, '#ef4444', cell * 1.6, 0.45);
   }
-
-  unlockAchievement() {}
 
   // --- Read-outs for the stage ---
 
