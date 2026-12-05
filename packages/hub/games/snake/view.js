@@ -45,106 +45,87 @@ window.SNAKE_VIEW = `
         </div>
       </div>
 
-      <!-- VIDEO GAME TITLE SCREEN OVERLAY -->
-
-      <div id="start-modal" class="game-modal title-screen-active">
-        <div class="title-screen-container">
-          
-          <!-- Top Bar: Studio Branding & Status -->
-          <div class="title-header-bar">
-            <div class="title-brand-group">
-              <div class="brand-eyebrow">NEURAL ARCADE SYSTEM</div>
-              <h1 class="brand-hero-title">SLITHER<span class="title-version-tag">v2.4</span></h1>
-            </div>
-
-            <div class="title-status-group">
-              <div class="status-indicator">
-                <span class="status-dot"></span>
-                <span class="status-text">SYSTEM ONLINE</span>
-              </div>
-              <div class="lang-group">
-                <button class="lang-btn active" data-lang="az">AZ</button>
-                <button class="lang-btn" data-lang="en">EN</button>
-              </div>
-            </div>
+      <!-- MAIN MENU: the lobby pattern of CoD / Battlefield / PUBG. The live
+           arena is the scene on the right; the left column picks a mode
+           (playlist bento), sets its options and starts. Settings and exit
+           sit in the frame, never as tiles. A click on another mode selects
+           it; a click on the selected one starts it (as on the hub home). -->
+      <div id="start-modal" class="game-modal title-screen-active sm">
+        <header class="sm-head">
+          <nav class="sm-tabs">
+            <span class="sm-brand">Slither</span>
+            <button type="button" class="sm-tab is-on" data-sm="play" data-i18n="smPlay">Oyna</button>
+            <button type="button" class="sm-tab" data-sm="codex" data-i18n="smCodex">Kvant kodeksi</button>
+          </nav>
+          <div class="sm-tools">
+            <button type="button" class="sm-tool" data-sm="settings"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6"/><circle cx="10" cy="4.5" r="1.5"/><circle cx="6" cy="11.5" r="1.5"/></svg><span data-i18n="smSettings">Tənzimləmələr</span></button>
+            <button type="button" class="sm-tool" data-sm="exit"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5H3.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1H6M10.5 11 13.5 8l-3-3M13.5 8H6"/></svg><span data-i18n="smExit">Oyundan çıx</span></button>
           </div>
-
-          <!-- Center-Left: Video Game Command Menu -->
-          <div class="title-menu-wrapper">
-            <div class="command-menu-list" id="command-menu-list">
-              
-              <!-- 01: Launch Game -->
-              <div class="command-menu-item active" data-action="start" data-index="0">
-                <span class="cmd-cursor">▸</span>
-                <span class="cmd-text" data-i18n="menuStart">BAŞLA</span>
-              </div>
-
-              <!-- 02: Mode Selector (Inline Stepper) -->
-              <div class="command-menu-item" data-action="mode" data-index="1">
-                <span class="cmd-cursor">▸</span>
-                <span class="cmd-label" data-i18n="mode">REJİM</span>
-                <div class="cmd-stepper">
-                  <span class="stepper-arrow left" id="mode-arrow-left">◀</span>
-                  <span class="stepper-val" id="menu-mode-val" data-i18n="classic">Klassik</span>
-                  <span class="stepper-arrow right" id="mode-arrow-right">▶</span>
-                </div>
-              </div>
-
-              <!-- 03: Difficulty Selector (Inline Stepper) -->
-              <div class="command-menu-item" data-action="diff" data-index="2">
-                <span class="cmd-cursor">▸</span>
-                <span class="cmd-label" data-i18n="difficulty">DİNAMİKA</span>
-                <div class="cmd-stepper">
-                  <span class="stepper-arrow left" id="diff-arrow-left">◀</span>
-                  <span class="stepper-val" id="menu-diff-val" data-i18n="diffNormal">Standart</span>
-                  <span class="stepper-arrow right" id="diff-arrow-right">▶</span>
-                </div>
-              </div>
-
-              <!-- 04: Quantum Codex -->
-              <div class="command-menu-item" data-action="codex" data-index="3">
-                <span class="cmd-cursor">▸</span>
-                <span class="cmd-text" data-i18n="codexTitle">KVANT KODEKSİ</span>
-              </div>
-
-              <!-- 05: Preferences -->
-              <div class="command-menu-item" data-action="settings" data-index="4">
-                <span class="cmd-cursor">▸</span>
-                <span class="cmd-text" data-i18n="settings">TƏNZİMLƏMƏLƏR</span>
-              </div>
-
-              <!-- 06: Fullscreen Toggle -->
-              <div class="command-menu-item" data-action="fullscreen" data-index="5">
-                <span class="cmd-cursor">▸</span>
-                <span class="cmd-text"><span data-i18n="fullscreen">TAM EKRAN</span> [F]</span>
-              </div>
-
-              <!-- 07: Back to the shell home screen -->
-              <div class="command-menu-item" data-action="games" data-index="6">
-                <span class="cmd-cursor">▸</span>
-                <span class="cmd-text"><span data-i18n="menuGames">ANA SƏHİFƏ</span> [ESC]</span>
-              </div>
-
-            </div>
+        </header>
+        <main class="sm-main">
+          <div class="sm-modes" id="sm-modes">
+          <button type="button" class="sm-mode sm-mode--hero" data-mode="classic">
+            <span class="sm-mode-art sm-art-classic" aria-hidden="true"></span>
+            <span class="sm-mode-name" data-i18n="modeName_classic"></span>
+            <span class="sm-mode-foot">
+              <span class="sm-mode-rule" data-i18n="rule_classic"></span>
+              <span class="sm-stats">
+              <span class="sm-stat"><span data-i18n="smBest">Rekord</span><b data-best="classic">—</b></span>
+              <span class="sm-stat"><span data-i18n="smLast">Son oyun</span><b data-last="classic">—</b></span>
+              </span>
+            </span>
+          </button>
+          <button type="button" class="sm-mode" data-mode="portal">
+            <span class="sm-mode-art sm-art-portal" aria-hidden="true"></span>
+            <span class="sm-mode-name" data-i18n="modeName_portal"></span>
+            <span class="sm-mode-foot">
+              <span class="sm-mode-rule" data-i18n="rule_portal"></span>
+              <span class="sm-stats">
+              <span class="sm-stat"><span data-i18n="smBest">Rekord</span><b data-best="portal">—</b></span>
+              </span>
+            </span>
+          </button>
+          <button type="button" class="sm-mode" data-mode="hazards">
+            <span class="sm-mode-art sm-art-hazards" aria-hidden="true"></span>
+            <span class="sm-mode-name" data-i18n="modeName_hazards"></span>
+            <span class="sm-mode-foot">
+              <span class="sm-mode-rule" data-i18n="rule_hazards"></span>
+              <span class="sm-stats">
+              <span class="sm-stat"><span data-i18n="smBest">Rekord</span><b data-best="hazards">—</b></span>
+              </span>
+            </span>
+          </button>
+          <button type="button" class="sm-mode" data-mode="frenzy">
+            <span class="sm-mode-art sm-art-frenzy" aria-hidden="true"></span>
+            <span class="sm-mode-name" data-i18n="modeName_frenzy"></span>
+            <span class="sm-mode-foot">
+              <span class="sm-mode-rule" data-i18n="rule_frenzy"></span>
+              <span class="sm-stats">
+              <span class="sm-stat"><span data-i18n="smBest">Rekord</span><b data-best="frenzy">—</b></span>
+              </span>
+            </span>
+          </button>
           </div>
-
-          <div class="title-controls-hint" data-i18n="howToPlay">[WASD] və ya [Oxlar] hərəkət. [Space] və ya istiqaməti iki dəfə basıb tutaraq Turbo.</div>
-
-          <!-- Bottom Footer Bar: Ticker & Press Space Prompt -->
-          <div class="title-footer-bar">
-            <div class="footer-nav-hint">
-              <span class="key-hint">W/S</span> <span class="key-hint">↑/↓</span> NAVIGATE &nbsp;•&nbsp;
-              <span class="key-hint">A/D</span> <span class="key-hint">←/→</span> CYCLE OPTION &nbsp;•&nbsp;
-              <span class="key-hint">ENTER/SPACE</span> EXECUTE
-            </div>
-
-            <div class="footer-press-prompt" id="btn-press-launch">
-              <span class="prompt-pulse-dot"></span>
-              <span class="prompt-text">PRESS [SPACE] TO COMMENCE</span>
-            </div>
+          <div class="sm-opts">
+          <div class="sm-opt" data-opt="diff">
+            <span class="sm-opt-label" data-i18n="smDifficulty"></span>
+            <span class="sm-step">
+              <button type="button" class="sm-step-btn" data-step="-1" tabindex="-1" aria-label="‹"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
+              <span class="sm-step-val" id="menu-diff-val"></span>
+              <button type="button" class="sm-step-btn" data-step="1" tabindex="-1" aria-label="›"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+            </span>
           </div>
-
-        </div>
+          <div class="sm-opt" data-opt="rivalry">
+            <span class="sm-opt-label" data-i18n="smRivalry"></span>
+            <span class="sm-step">
+              <button type="button" class="sm-step-btn" data-step="-1" tabindex="-1" aria-label="‹"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
+              <span class="sm-step-val" id="menu-rivalry-val"></span>
+              <button type="button" class="sm-step-btn" data-step="1" tabindex="-1" aria-label="›"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+            </span>
+          </div>
+          </div>
+          <button type="button" class="sm-start" data-sm="start"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9-5.5z"/></svg><span data-i18n="smStart">Başla</span></button>
+        </main>
       </div>
 
       <!-- PAUSE // CONSOLE SUSPEND MENU -->
@@ -363,15 +344,6 @@ window.SNAKE_VIEW = `
               </div>
 
               <div class="settings-section-label">AGENT LINK</div>
-              <div class="settings-row" data-setting-row data-setting-key="rivalry">
-                <span class="settings-row-label" data-i18n="rivalry">Agent Rəqabəti</span>
-                <span class="settings-row-control">
-                  <span class="value-arrow">◀</span>
-                  <span class="value-chip value-clickable" id="settings-rivalry-val" data-action="cycle-rivalry">STANDART</span>
-                  <span class="value-arrow">▶</span>
-                </span>
-              </div>
-
             </div>
           </div>
 

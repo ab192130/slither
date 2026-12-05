@@ -1947,3 +1947,160 @@ input:checked + .slider:before {
 body.home-open #mobile-controls,
 body.ob-open #mobile-controls,
 body.settings-open #mobile-controls { display: none !important; }
+
+/* === MAIN MENU (lobby) ==========================================
+   CoD / Battlefield / PUBG lobby: header with tabs and frame actions,
+   the live arena as the scene on the right, a left column with the mode
+   bento, its options and one Start. Colours and type follow the hub
+   (home screen, settings): neutral panels, white primary, white focus ring. */
+.game-modal.sm {
+  --sm-panel: #161617;
+  --sm-panel-2: #1c1c1e;
+  --sm-line: rgba(255, 255, 255, 0.06);
+  --sm-t1: #f2f2f3;
+  --sm-t2: #a3a3a8;
+  --sm-t3: #6e6e74;
+  --sm-ring: 0 0 0 2px rgba(255, 255, 255, 0.7);
+  --sm-pad: clamp(20px, 3vw, 40px);
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 0 var(--sm-pad) var(--sm-pad);
+  background:
+    linear-gradient(90deg, rgba(15, 15, 16, 0.97) 0%, rgba(15, 15, 16, 0.94) 42%, rgba(15, 15, 16, 0.35) 72%, rgba(15, 15, 16, 0) 100%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  font-family: 'Geist', 'Inter', system-ui, sans-serif;
+  color: var(--sm-t1);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.sm button { font: inherit; color: inherit; cursor: pointer; }
+.sm button:focus { outline: none; }
+.sm button:focus-visible { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5); }
+
+.sm-head { display: flex; align-items: center; justify-content: space-between; height: 72px; flex: none; }
+.sm-tabs { display: flex; align-items: center; gap: 28px; }
+.sm-brand { font-size: 15px; font-weight: 600; margin-right: 12px; }
+.sm-tab {
+  height: 72px; padding: 0; border: 0; background: none;
+  font-size: 14px; color: var(--sm-t2) !important;
+  transition: color 150ms ease;
+}
+.sm-tab:hover { color: var(--sm-t1) !important; }
+.sm-tab.is-on { color: var(--sm-t1) !important; box-shadow: inset 0 -2px 0 var(--sm-t1); cursor: default; }
+.sm-tools { display: flex; gap: 4px; margin-right: -12px; }
+.sm-tool {
+  display: flex; align-items: center; gap: 8px;
+  height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: none;
+  font-size: 13px; color: #d4d4d8 !important;
+  transition: background 150ms ease, color 150ms ease;
+}
+.sm-tool:hover { background: rgba(255, 255, 255, 0.06); color: var(--sm-t1) !important; }
+.sm-tool svg, .sm-step-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The column's share of the window follows the window: a lobby keeps the
+   scene on the right only while there is room for both. Wide: ~46%, never
+   past 720px. Medium: most of the width. Narrow: the whole width, the
+   bento as an even 2×2 and the frame buttons as icons. */
+.sm { container: sm / inline-size; }
+.sm-main {
+  flex: 1; min-height: 0;
+  width: clamp(560px, 46cqw, 720px);
+  display: flex; flex-direction: column; gap: 12px;
+  padding-top: 8px;
+}
+
+.sm-modes {
+  flex: 1; min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.sm-mode {
+  position: relative; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+  padding: 16px 18px; border: 1px solid var(--sm-line); border-radius: 10px;
+  background: #131314; text-align: left;
+  transition: background 150ms ease, box-shadow 150ms ease;
+}
+/* Tiles stay opaque: the scene must never show through a card. Unselected
+   tiles step back by colour (darker panel, muted name and art), the way
+   console dashboards dim, not by element opacity. */
+.sm-mode .sm-mode-name { color: var(--sm-t2); transition: color 150ms ease; }
+.sm-mode .sm-mode-art { opacity: 0.3; transition: opacity 150ms ease; }
+.sm-mode:hover { background: #18181a; }
+.sm-mode:hover .sm-mode-name { color: var(--sm-t1); }
+.sm-mode.is-sel { background: var(--sm-panel); box-shadow: var(--sm-ring); }
+.sm-mode.is-sel .sm-mode-name { color: var(--sm-t1); }
+.sm-mode.is-sel .sm-mode-art { opacity: 0.6; }
+.sm-mode--hero.is-sel .sm-mode-art { opacity: 0.9; }
+.sm-mode--hero { grid-row: 1 / span 3; padding: 24px; justify-content: flex-end; }
+.sm-mode-name { position: relative; font-size: 17px; font-weight: 600; }
+.sm-mode--hero .sm-mode-name { font-size: 30px; letter-spacing: -0.025em; line-height: 1; }
+.sm-mode-foot { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.sm-mode-rule { font-size: 13px; line-height: 1.45; color: var(--sm-t2); }
+.sm-mode:not(.sm-mode--hero) .sm-mode-rule { font-size: 12px; }
+.sm-stats { display: flex; gap: 24px; font-size: 12px; color: var(--sm-t3); }
+.sm-mode--hero .sm-stats { margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--sm-line); }
+.sm-stat b { margin-left: 6px; font-weight: 600; color: var(--sm-t1); font-variant-numeric: tabular-nums; }
+.sm-mode--hero .sm-stat b { display: block; margin: 2px 0 0; font-size: 15px; }
+
+/* Each tile's corner art: a quiet sketch of what the mode adds. */
+.sm-mode-art { position: absolute; right: 0; top: 0; width: 55%; height: 58%; background-repeat: no-repeat; background-position: right top; background-size: auto 100%; pointer-events: none; }
+.sm-art-portal { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 90'%3E%3Crect x='70' y='40' width='50' height='7' rx='2' fill='%23f4f4f5' opacity='.8'/%3E%3Crect x='117' y='28' width='3' height='31' fill='%23a855f7'/%3E%3Crect x='40' y='40' width='14' height='7' rx='2' fill='%23f4f4f5' opacity='.4'/%3E%3C/svg%3E"); }
+.sm-art-hazards { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 90'%3E%3Crect x='60' y='20' width='12' height='34' rx='2' fill='%233f3f46'/%3E%3Crect x='86' y='58' width='28' height='12' rx='2' fill='%233f3f46'/%3E%3Crect x='76' y='34' width='34' height='7' rx='2' fill='%23f4f4f5' opacity='.7'/%3E%3C/svg%3E"); }
+.sm-art-frenzy { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 90'%3E%3Cg fill='%23f59e0b'%3E%3Ccircle cx='70' cy='22' r='2.5'/%3E%3Ccircle cx='96' cy='40' r='2.5'/%3E%3Ccircle cx='80' cy='62' r='2.5'/%3E%3Ccircle cx='108' cy='70' r='2.5'/%3E%3Ccircle cx='58' cy='48' r='2.5'/%3E%3C/g%3E%3C/svg%3E"); }
+.sm-art-classic {
+  left: 24px; right: 24px; top: 24px; width: auto; height: auto; bottom: 46%;
+  background-position: center; background-size: contain;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 140'%3E%3Cg fill='%23f4f4f5'%3E%3Crect x='20' y='40' width='12' height='12' rx='2' opacity='.45'/%3E%3Crect x='34' y='40' width='12' height='12' rx='2' opacity='.5'/%3E%3Crect x='48' y='40' width='12' height='12' rx='2' opacity='.55'/%3E%3Crect x='62' y='40' width='12' height='12' rx='2' opacity='.6'/%3E%3Crect x='76' y='40' width='12' height='12' rx='2' opacity='.65'/%3E%3Crect x='90' y='40' width='12' height='12' rx='2' opacity='.7'/%3E%3Crect x='104' y='40' width='12' height='12' rx='2' opacity='.75'/%3E%3Crect x='104' y='54' width='12' height='12' rx='2' opacity='.8'/%3E%3Crect x='104' y='68' width='12' height='12' rx='2' opacity='.85'/%3E%3Crect x='118' y='68' width='12' height='12' rx='2' opacity='.9'/%3E%3Crect x='132' y='68' width='12' height='12' rx='2' opacity='.95'/%3E%3Crect x='146' y='68' width='12' height='12' rx='2'/%3E%3C/g%3E%3Ccircle cx='194' cy='74' r='5' fill='%23f59e0b'/%3E%3C/svg%3E");
+}
+
+.sm-opts { display: flex; gap: 12px; flex: none; }
+.sm-opt {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 56px; padding: 0 4px 0 16px; gap: 8px;
+  border: 1px solid var(--sm-line); border-radius: 10px; background: var(--sm-panel);
+  transition: background 150ms ease, box-shadow 150ms ease;
+}
+.sm-opt.is-focus { background: var(--sm-panel-2); box-shadow: var(--sm-ring); }
+.sm-opt-label { font-size: 13px; color: var(--sm-t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sm-step { display: flex; align-items: center; flex: none; }
+.sm-step-val { min-width: 64px; text-align: center; font-size: 14px; }
+.sm-step-btn { display: grid; place-items: center; width: 30px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--sm-t3) !important; }
+.sm-step-btn:hover { color: var(--sm-t1) !important; background: rgba(255, 255, 255, 0.06); }
+
+.sm-start {
+  flex: none;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  height: 48px; border: 0; border-radius: 8px;
+  background: #f4f4f5; color: #111 !important;
+  font-size: 14px !important; font-weight: 500;
+  transition: background 150ms ease, box-shadow 150ms ease;
+}
+.sm-start:hover { background: #fff; }
+.sm-start.is-focus { box-shadow: 0 0 0 2px #0f0f10, 0 0 0 4px rgba(255, 255, 255, 0.7); }
+.sm-start svg { width: 13px; height: 13px; fill: currentColor; }
+
+@container sm (max-width: 1100px) {
+  .sm-main { width: 64cqw; }
+}
+@container sm (max-width: 760px) {
+  .sm-main { width: 100%; }
+  .sm-tool span { display: none; }
+  .sm-tabs { gap: 20px; }
+  .sm-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .sm-mode--hero { grid-row: auto; padding: 16px 18px; justify-content: space-between; }
+  .sm-mode--hero .sm-mode-name { font-size: 17px; letter-spacing: normal; }
+  .sm-mode--hero .sm-stats { margin-top: 0; padding-top: 0; border-top: 0; }
+  .sm-mode--hero .sm-stat b { display: inline; margin: 0 0 0 6px; font-size: inherit; }
+  .sm-art-classic { left: auto; right: 0; top: 0; bottom: auto; width: 55%; height: 58%; background-position: right top; }
+}
+@media (max-height: 640px) {
+  .sm-head, .sm-tab { height: 56px; }
+  .sm-mode--hero .sm-mode-name { font-size: 24px; }
+  .sm-mode-rule { display: none; }
+}
