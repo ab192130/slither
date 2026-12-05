@@ -7,13 +7,15 @@
 window.SNAKE_VIEW = `
         <canvas id="game-canvas"></canvas>
 
-      <!-- In-game HUD: lives inside the canvas frame, below every modal.
-           Identity / state / resources. Decorative, never interactive. -->
+      <!-- In-game HUD: its own band above the arena, never over play.
+           Corners hold what rarely changes; the centre holds live effects.
+           Decorative, never interactive. -->
       <div id="hud" class="hidden" aria-label="HUD">
-        <div id="hud-pill-left" class="hud-pill hud-pill--left">
-          <div class="hud-stat hud-stat--hero">
+        <div id="hud-pill-left" class="hud-zone hud-zone--left">
+          <div class="hud-stat">
             <span class="hud-label" data-i18n="score">XAL</span>
-            <span id="hud-score" class="hud-value hud-value--hero">000</span>
+            <span id="hud-score" class="hud-value hud-value--score">000</span>
+            <span id="hud-combo-val" class="hud-combo is-idle">×1</span>
           </div>
           <div class="hud-stat hud-stat--record" id="hud-record-stat">
             <span class="hud-label" data-i18n="highScore">REKORD</span>
@@ -23,33 +25,23 @@ window.SNAKE_VIEW = `
 
         <div id="hud-center-group" class="hud-center-group">
           <div id="powerup-stack" class="powerup-stack" aria-live="off"></div>
-          <div id="frenzy-timer-wrap" class="frenzy-chip hidden">
-            <span id="frenzy-ring" class="frenzy-ring" aria-hidden="true"></span>
-            <span id="frenzy-timer">60</span><span aria-hidden="true">s</span>
-          </div>
         </div>
 
-        <div id="hud-pill-right" class="hud-pill hud-pill--right">
+        <div id="hud-pill-right" class="hud-zone hud-zone--right">
+          <div id="frenzy-timer-wrap" class="hud-stat hidden">
+            <svg class="hud-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h8M4 14.5h8M5 1.5c0 4 6 4 6 6.5S5 10 5 14.5M11 1.5c0 4-6 4-6 6.5s6 2 6 6.5"/></svg>
+            <span id="frenzy-timer" class="hud-value">60</span>
+          </div>
           <div class="hud-stat hud-stat--length">
             <span class="hud-label" data-i18n="length">ÖLÇÜ</span>
             <span id="hud-length" class="hud-value">4</span>
           </div>
-          <div id="hud-combo-gauge" class="combo-gauge" role="img" aria-label="1x">
-            <svg viewBox="0 0 44 44" aria-hidden="true">
-              <circle class="gauge-track" cx="22" cy="22" r="18"></circle>
-              <circle id="combo-ring-fill" class="gauge-fill" cx="22" cy="22" r="18"></circle>
-            </svg>
-            <span id="hud-combo-val">1x</span>
-          </div>
-          <div id="boost-gauge" class="boost-gauge" role="img" aria-label="TURBO">
-            <svg class="boost-icon" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M9 1.5L3.5 9h3.2l-.7 5.5L12.5 7H9.3z"></path>
-            </svg>
-            <div class="meter-track">
-              <div id="boost-bar-fill" class="meter-fill"></div>
-              <span class="boost-tick" aria-hidden="true"></span>
-            </div>
-          </div>
+        </div>
+
+        <!-- Turbo is the band's own lower edge: it drains toward the centre. -->
+        <div id="boost-gauge" class="hud-edge" role="img" aria-label="TURBO">
+          <div id="boost-bar-fill" class="hud-edge-fill"></div>
+          <span class="boost-tick" aria-hidden="true"></span>
         </div>
       </div>
 
