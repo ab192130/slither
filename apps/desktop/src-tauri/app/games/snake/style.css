@@ -2020,7 +2020,7 @@ body.settings-open #mobile-controls { display: none !important; }
 }
 .sm-mode {
   position: relative; overflow: hidden;
-  display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 6px;
   padding: 16px 18px; border: 1px solid var(--sm-line); border-radius: 10px;
   background: #131314; text-align: left;
   transition: background 150ms ease, box-shadow 150ms ease;
@@ -2047,19 +2047,18 @@ body.settings-open #mobile-controls { display: none !important; }
 .sm-mode--hero .sm-stat b { display: block; margin: 2px 0 0; font-size: 15px; }
 
 /* Each tile's art is a real frame of that mode, drawn by the game's own
-   renderer (tools/capture-mode-art.js). It fills the tile; a scrim under
-   the text keeps it legible. Unselected tiles show it dimmed. */
+   renderer (tools/capture-mode-art.js). Media on top, text below on the
+   solid tile (Steam / Xbox card pattern): the frame fades out before the
+   text starts, so nothing ever sits on top of the art. */
 .sm-mode-art {
-  position: absolute; inset: 0;
+  position: absolute; left: 0; right: 0; top: 0; height: 52%;
   background-size: cover; background-position: center; background-repeat: no-repeat;
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
   opacity: 0.4; pointer-events: none;
   transition: opacity 150ms ease;
 }
-.sm-mode-art::after {
-  content: ""; position: absolute; inset: 0;
-  background: linear-gradient(0deg, #131314 0%, rgba(19, 19, 20, 0.85) 34%, rgba(19, 19, 20, 0) 72%);
-}
-.sm-mode.is-sel .sm-mode-art::after { background: linear-gradient(0deg, #161617 0%, rgba(22, 22, 23, 0.85) 34%, rgba(22, 22, 23, 0) 72%); }
+.sm-mode--hero .sm-mode-art { height: 62%; }
 .sm-art-classic { background-image: url("modes/classic.webp"); }
 .sm-art-portal { background-image: url("modes/portal.webp"); background-position: left center; }
 .sm-art-hazards { background-image: url("modes/hazards.webp"); }
@@ -2100,7 +2099,8 @@ body.settings-open #mobile-controls { display: none !important; }
   .sm-tool span { display: none; }
   .sm-tabs { gap: 20px; }
   .sm-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
-  .sm-mode--hero { grid-row: auto; padding: 16px 18px; justify-content: space-between; }
+  .sm-mode--hero { grid-row: auto; padding: 16px 18px; }
+  .sm-mode--hero .sm-mode-art { height: 52%; }
   .sm-mode--hero .sm-mode-name { font-size: 17px; letter-spacing: normal; }
   .sm-mode--hero .sm-stats { margin-top: 0; padding-top: 0; border-top: 0; }
   .sm-mode--hero .sm-stat b { display: inline; margin: 0 0 0 6px; font-size: inherit; }
