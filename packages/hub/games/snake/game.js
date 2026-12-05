@@ -37,15 +37,11 @@ const I18N = {
     music: "Generativ Ambient",
     impact: "Təsir Effektləri",
     arrowBoost: "Ox ilə Turbo",
-    rivalry: "Agent Rəqabəti",
     arenaShare: "Arena Payı",
     shareYou: "SƏN",
     shareMore: "+{n} agent",
     shareLeft: "Arenadan çıxıb",
     moteUnit: "mote",
-    rivalryCalm: "SAKİT",
-    rivalryStandard: "STANDART",
-    rivalryFierce: "SƏRT",
     paused: "FASİLƏ",
     gameOver: "SESSİYA BİTDİ",
     newRecord: "YENİ ŞƏXSİ REKORD",
@@ -61,6 +57,26 @@ const I18N = {
     close: "Bağla",
     menuStart: "BAŞLA",
     menuGames: "ANA SƏHİFƏ",
+    smPlay: "Oyna",
+    smCodex: "Kvant kodeksi",
+    smSettings: "Tənzimləmələr",
+    smExit: "Oyundan çıx",
+    smStart: "Başla",
+    smBest: "Rekord",
+    smLast: "Son oyun",
+    smDifficulty: "Dinamika",
+    smRivalry: "Agent rəqabəti",
+    modeName_classic: "Klassik",
+    modeName_portal: "Keçid",
+    modeName_hazards: "Monolitlər",
+    modeName_frenzy: "Taym-Atak",
+    rule_classic: "Ye, böyü, öz quyruğuna və divara dəymə.",
+    rule_portal: "Divarlar səni qarşı tərəfə ötürür.",
+    rule_hazards: "Arenada monolitlər var: onlara dəymə.",
+    rule_frenzy: "60 saniyə, bol yem. Bacardığın qədər böyü.",
+    smRivCalm: "Sakit",
+    smRivStandard: "Standart",
+    smRivFierce: "Sərt",
     systemOnline: "SİSTEM AKTİVDİR",
     pressToCommence: "BAŞLAMAQ ÜÇÜN [SPACE] BASIN",
     fullscreen: "TAM EKRAN",
@@ -178,15 +194,11 @@ const I18N = {
     music: "Generative Ambient",
     impact: "Impact Feedback",
     arrowBoost: "Arrow Turbo",
-    rivalry: "Agent Rivalry",
     arenaShare: "Arena Share",
     shareYou: "YOU",
     shareMore: "+{n} agents",
     shareLeft: "Left the arena",
     moteUnit: "motes",
-    rivalryCalm: "CALM",
-    rivalryStandard: "STANDARD",
-    rivalryFierce: "FIERCE",
     paused: "PAUSED",
     gameOver: "SESSION CONCLUDED",
     newRecord: "NEW PERSONAL BEST",
@@ -202,6 +214,26 @@ const I18N = {
     close: "Dismiss",
     menuStart: "START EXPEDITION",
     menuGames: "HOME",
+    smPlay: "Play",
+    smCodex: "Quantum codex",
+    smSettings: "Settings",
+    smExit: "Exit game",
+    smStart: "Start",
+    smBest: "Best",
+    smLast: "Last run",
+    smDifficulty: "Pace",
+    smRivalry: "Agent rivalry",
+    modeName_classic: "Classic",
+    modeName_portal: "Portal",
+    modeName_hazards: "Monoliths",
+    modeName_frenzy: "Time Attack",
+    rule_classic: "Eat, grow, avoid your tail and the walls.",
+    rule_portal: "Walls send you to the opposite side.",
+    rule_hazards: "Monoliths stand on the arena: don't hit them.",
+    rule_frenzy: "60 seconds, plenty of food. Grow all you can.",
+    smRivCalm: "Calm",
+    smRivStandard: "Standard",
+    smRivFierce: "Fierce",
     systemOnline: "SYSTEM ONLINE",
     pressToCommence: "PRESS [SPACE] TO COMMENCE",
     fullscreen: "FULLSCREEN",
@@ -389,6 +421,15 @@ const SAFE_MARGIN = { min: 16, max: 40, ratio: 0.03 };
 // (~10% of the arena); it then stays available for the rest of the run.
 const CRYO_UNLOCK_LENGTH = 100;
 
+// Arrow neighbours in the main menu's mode bento: the hero tile (classic) on
+// the left, the other three stacked on the right. 'down' leaves the bento.
+const MODE_GRID = {
+  classic: { left: null, right: 'portal', up: null, down: 'down' },
+  portal: { left: 'classic', right: null, up: null, down: 'hazards' },
+  hazards: { left: 'classic', right: null, up: 'portal', down: 'frenzy' },
+  frenzy: { left: 'classic', right: null, up: 'hazards', down: 'down' }
+};
+
 // Single source of truth for what each pickup does. Read by gameplay
 // (handleEatFood, spawnFood, getCurrentInterval), the HUD rings, the codex
 // demo stage and the codex text ({points}, {duration}, ... placeholders).
@@ -512,6 +553,8 @@ class CyberSnakeGame {
     // Metrics
     this.score = 0;
     this.highScore = 0;
+    this.modeBest = {};  // best score per mode, shown on the menu tiles
+    this.modeLast = {};  // last finished run per mode
     this.foodEatenCount = 0;
     this.startTime = 0;
     this.elapsedGameTime = 0;
@@ -578,7 +621,7 @@ class CyberSnakeGame {
     this.settingsRowIndex = 0;
     // Sound, language, fullscreen, motion and impact live in the hub's
     // settings (shell/settings.js); the 'system' row opens them.
-    this.settingsKeys = ['system', 'theme', 'arrowBoost', 'rivalry'];
+    this.settingsKeys = ['system', 'theme', 'arrowBoost']; // Agent rivalry is a lobby option on the main menu
     this.gameOverMenuIndex = 0;
     this.codexEntities = [
       { key: 'entity_core', type: 'core', tag: 'CORE' },
@@ -626,6 +669,15 @@ class CyberSnakeGame {
       const savedScore = this.store.getItem('high');
       if (savedScore) this.highScore = parseInt(savedScore, 10) || 0;
 
+      const savedModes = this.store.getItem('modes');
+      if (savedModes) {
+        const m = JSON.parse(savedModes);
+        if (m && typeof m === 'object') {
+          if (m.best && typeof m.best === 'object') this.modeBest = m.best;
+          if (m.last && typeof m.last === 'object') this.modeLast = m.last;
+        }
+      }
+
       const savedTheme = this.store.getItem('theme');
       if (savedTheme && THEMES[savedTheme]) this.themeKey = savedTheme;
       else this.themeKey = 'obsidian';
@@ -669,6 +721,7 @@ class CyberSnakeGame {
       this.store.setItem('arrowBoost', this.arrowBoostEnabled ? '1' : '0');
       this.store.setItem('tune', JSON.stringify(this.tuning));
       this.store.setItem('rivalry', this.rivalry);
+      this.store.setItem('modes', JSON.stringify({ best: this.modeBest, last: this.modeLast }));
     } catch (e) {}
   }
 
@@ -1311,19 +1364,47 @@ class CyberSnakeGame {
 
   // --- VIDEO GAME MENU CONSOLE CONTROLS ---
 
-  navigateMenu(delta) {
+  // Focus in the main menu: 0 the mode bento (its focus IS the selected
+  // mode, so moving it changes the preview), 1 and 2 the two option boxes
+  // side by side (Pace, Agent rivalry), 3 Start. Arrows move focus;
+  // Enter/Space acts, so on an option box it steps the value (console
+  // lobby pattern); the mouse uses the box's own arrows.
+  // MODE_GRID gives each tile's neighbour per arrow (hero left, three right).
+  navigateMenu(dir) {
+    const i = this.menuIndex;
+    let next = i;
+    if (i === 0) {
+      const to = MODE_GRID[this.mode][dir];
+      if (to === 'down') next = this.lastOpt || 1;
+      else if (to) { this.selectMode(to); return; }
+    } else if (i === 1 || i === 2) {
+      if (dir === 'up') next = 0;
+      else if (dir === 'down') next = 3;
+      else next = dir === 'left' ? 1 : 2;
+      this.lastOpt = i;
+    } else if (dir === 'up') {
+      next = this.lastOpt || 1;
+    }
+    if (next === i) return;
+    if (next === 1 || next === 2) this.lastOpt = next;
+    this.menuIndex = next;
     window.soundEngine.playMenuMove();
-    const count = 7;
-    this.menuIndex = (this.menuIndex + delta + count) % count;
+    this.updateMenuUI();
+  }
+
+  selectMode(mode) {
+    if (!this.modesList.includes(mode)) return;
+    this.menuIndex = 0;
+    if (mode !== this.mode) {
+      window.soundEngine.playMenuMove();
+      this.mode = mode;
+    }
     this.updateMenuUI();
   }
 
   cycleMode(delta) {
-    window.soundEngine.playTactileClick();
     const idx = this.modesList.indexOf(this.mode);
-    const newIdx = (idx + delta + this.modesList.length) % this.modesList.length;
-    this.mode = this.modesList[newIdx];
-    this.updateMenuUI();
+    this.selectMode(this.modesList[(idx + delta + this.modesList.length) % this.modesList.length]);
   }
 
   cycleDifficulty(delta) {
@@ -1334,6 +1415,15 @@ class CyberSnakeGame {
     this.updateMenuUI();
   }
 
+  cycleRivalry(delta) {
+    window.soundEngine.playTactileClick();
+    const levels = Object.keys(RivalBrain.RIVALRY);
+    const idx = levels.indexOf(this.rivalry);
+    this.rivalry = levels[(idx + delta + levels.length) % levels.length];
+    this.saveStorage();
+    this.updateMenuUI();
+  }
+
   // Back to the shell's home screen. Only offered on the title screen, so
   // there is never a run to lose.
   openHome() {
@@ -1341,49 +1431,51 @@ class CyberSnakeGame {
   }
 
   executeMenuAction() {
-    window.soundEngine.playMenuSelect();
     switch (this.menuIndex) {
-      case 0: // BAŞLA
+      case 0: // the selected mode
+      case 3: // Başla
+        window.soundEngine.playMenuSelect();
         this.startGame();
         break;
-      case 1: // REJİM
-        this.cycleMode(1);
-        break;
-      case 2: // DİNAMİKA
+      case 1:
         this.cycleDifficulty(1);
         break;
-      case 3: // KODEX
-        this.showCodexModal();
-        break;
-      case 4: // TƏNZİMLƏMƏLƏR
-        this.openScreen('settings-modal');
-        break;
-      case 5: // FULLSCREEN
-        this.toggleFullscreen();
-        break;
-      case 6: // ANA SƏHİFƏ
-        this.openHome();
+      case 2:
+        this.cycleRivalry(1);
         break;
     }
   }
 
   updateMenuUI() {
-    const items = document.querySelectorAll('#command-menu-list .command-menu-item');
-    items.forEach((item, idx) => {
-      item.classList.toggle('active', idx === this.menuIndex);
-    });
-
+    const root = document.getElementById('start-modal');
+    if (!root) return;
     const t = I18N[this.lang];
-    const modeValEl = document.getElementById('menu-mode-val');
-    if (modeValEl && t && t[this.mode]) {
-      modeValEl.textContent = t[this.mode];
-    }
+    root.querySelectorAll('.sm-mode').forEach((tile) => {
+      const on = tile.dataset.mode === this.mode;
+      tile.classList.toggle('is-sel', on);
+      tile.classList.toggle('is-focus', on && this.menuIndex === 0);
+      tile.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    root.querySelectorAll('[data-best]').forEach((el) => {
+      const v = this.modeBest[el.dataset.best];
+      el.textContent = v ? this.formatNumber(v) : '—';
+    });
+    root.querySelectorAll('[data-last]').forEach((el) => {
+      const v = this.modeLast[el.dataset.last];
+      el.textContent = v != null ? this.formatNumber(v) : '—';
+    });
+    root.querySelectorAll('.sm-opt').forEach((row) => {
+      row.classList.toggle('is-focus', (row.dataset.opt === 'diff' ? 1 : 2) === this.menuIndex);
+    });
+    const start = root.querySelector('.sm-start');
+    if (start) start.classList.toggle('is-focus', this.menuIndex === 3);
 
-    const diffValEl = document.getElementById('menu-diff-val');
     const diffKeys = { easy: 'diffEasy', normal: 'diffNormal', hard: 'diffHard' };
-    if (diffValEl && t && t[diffKeys[this.difficulty]]) {
-      diffValEl.textContent = t[diffKeys[this.difficulty]];
-    }
+    const diffValEl = document.getElementById('menu-diff-val');
+    if (diffValEl && t) diffValEl.textContent = t[diffKeys[this.difficulty]] || '';
+    const rivKeys = { calm: 'smRivCalm', standard: 'smRivStandard', fierce: 'smRivFierce' };
+    const rivValEl = document.getElementById('menu-rivalry-val');
+    if (rivValEl && t) rivValEl.textContent = t[rivKeys[this.rivalry]] || this.rivalry;
 
     const frenzyWrap = document.getElementById('frenzy-timer-wrap');
     if (frenzyWrap) frenzyWrap.classList.toggle('hidden', this.mode !== 'frenzy');
@@ -2803,10 +2895,12 @@ class CyberSnakeGame {
     this.applyImpact('death', pxX, pxY, reason === 'time' ? null : this.dir, reason);
     this.particles.spawnFoodBurst(pxX, pxY, reason === 'time' ? '#38bdf8' : '#ef4444', 36, 1.4);
 
+    this.modeLast[this.mode] = this.score;
+    if (this.score > (this.modeBest[this.mode] || 0)) this.modeBest[this.mode] = this.score;
     const isNewHigh = this.score > this.highScore;
+    if (isNewHigh) this.highScore = this.score;
+    this.saveStorage();
     if (isNewHigh) {
-      this.highScore = this.score;
-      this.saveStorage();
       this.particles.spawnConfetti(this.canvas.width, this.canvas.height);
     }
 
@@ -4129,23 +4223,17 @@ class CyberSnakeGame {
         return;
       }
 
-      // Video Game Menu Console Navigation when in START state
+      // Main menu: arrows move focus (mode tiles, options, Başla), Enter or
+      // Space acts on it, Esc leaves the game. A header button the player
+      // tabbed to keeps its own Enter/Space.
       if (this.state === 'START') {
-        if (e.code === 'KeyW' || e.code === 'ArrowUp') {
+        const inHead = document.activeElement && document.activeElement.closest && document.activeElement.closest('.sm-head');
+        const arrows = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
+        if (arrows[e.code]) {
           e.preventDefault();
-          this.navigateMenu(-1);
-        } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
-          e.preventDefault();
-          this.navigateMenu(1);
-        } else if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
-          e.preventDefault();
-          if (this.menuIndex === 1) this.cycleMode(-1);
-          else if (this.menuIndex === 2) this.cycleDifficulty(-1);
-        } else if (e.code === 'KeyD' || e.code === 'ArrowRight') {
-          e.preventDefault();
-          if (this.menuIndex === 1) this.cycleMode(1);
-          else if (this.menuIndex === 2) this.cycleDifficulty(1);
-        } else if (e.code === 'Enter' || e.code === 'Space') {
+          if (inHead) document.activeElement.blur();
+          this.navigateMenu(arrows[e.code]);
+        } else if ((e.code === 'Enter' || e.code === 'Space') && !inHead) {
           e.preventDefault();
           this.executeMenuAction();
         } else if (e.code === 'Escape') {
@@ -4372,21 +4460,37 @@ class CyberSnakeGame {
     this.initHUD();
     this.bindTuning();
 
-    // Video Game Console Menu Mouse Hover & Click
-    document.querySelectorAll('#command-menu-list .command-menu-item').forEach((item, idx) => {
-      item.addEventListener('mouseenter', () => {
-        if (this.state === 'START' && this.menuIndex !== idx) {
-          this.menuIndex = idx;
-          window.soundEngine.playMenuMove();
-          this.updateMenuUI();
-        }
-      }, { signal: this.listeners.signal });
-      item.addEventListener('click', (e) => {
-        if (e.target.classList.contains('stepper-arrow')) return;
-        this.menuIndex = idx;
-        this.executeMenuAction();
-      }, { signal: this.listeners.signal });
-    });
+    // Main menu mouse: a click on another mode selects it, a click (or a
+    // double click) on the selected one starts it, as on the hub home.
+    const menu = document.getElementById('start-modal');
+    if (menu) {
+      menu.querySelectorAll('.sm-mode').forEach((tile) => {
+        tile.addEventListener('click', () => {
+          if (this.state !== 'START') return;
+          if (tile.dataset.mode === this.mode && this.menuIndex === 0) this.executeMenuAction();
+          else this.selectMode(tile.dataset.mode);
+        }, { signal: this.listeners.signal });
+      });
+      menu.querySelectorAll('.sm-opt').forEach((row) => {
+        const cycle = row.dataset.opt === 'diff' ? (d) => this.cycleDifficulty(d) : (d) => this.cycleRivalry(d);
+        row.querySelectorAll('.sm-step-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            this.menuIndex = row.dataset.opt === 'diff' ? 1 : 2;
+            cycle(Number(btn.dataset.step));
+          }, { signal: this.listeners.signal });
+        });
+      });
+      const actions = {
+        start: () => { this.menuIndex = 3; this.executeMenuAction(); },
+        codex: () => this.showCodexModal(),
+        settings: () => this.openScreen('settings-modal'),
+        exit: () => this.openHome()
+      };
+      menu.querySelectorAll('[data-sm]').forEach((btn) => {
+        const act = actions[btn.dataset.sm];
+        if (act) btn.addEventListener('click', () => { if (this.state === 'START') act(); }, { signal: this.listeners.signal });
+      });
+    }
 
     // Console Pause Menu Mouse Hover & Click
     document.querySelectorAll('#pause-menu-list .command-menu-item').forEach((item, idx) => {
@@ -4506,11 +4610,6 @@ class CyberSnakeGame {
       this.applyTheme(keys[(idx + delta + keys.length) % keys.length]);
       this.updateLanguageUI();
       this.draw();
-    } else if (key === 'rivalry') {
-      const levels = Object.keys(RivalBrain.RIVALRY);
-      const idx = levels.indexOf(this.rivalry);
-      this.rivalry = levels[(idx + delta + levels.length) % levels.length];
-      this.saveStorage();
     }
     this.updateSettingsUI();
   }
@@ -4530,9 +4629,6 @@ class CyberSnakeGame {
     } else if (action === 'cycle-arrow-boost') {
       this.settingsRowIndex = this.settingsKeys.indexOf('arrowBoost');
       this.adjustSettingsValue(1);
-    } else if (action === 'cycle-rivalry') {
-      this.settingsRowIndex = this.settingsKeys.indexOf('rivalry');
-      this.adjustSettingsValue(1);
     }
   }
 
@@ -4547,9 +4643,6 @@ class CyberSnakeGame {
         chip.textContent = this.arrowBoostEnabled ? 'ON' : 'OFF';
       } else if (key === 'theme') {
         chip.textContent = THEMES[this.themeKey] ? THEMES[this.themeKey].name : this.themeKey;
-      } else if (key === 'rivalry') {
-        const t = I18N[this.lang] || I18N.az;
-        chip.textContent = t[`rivalry${this.rivalry.charAt(0).toUpperCase()}${this.rivalry.slice(1)}`];
       }
     });
 
@@ -4863,6 +4956,7 @@ class CyberSnakeGame {
     this.activeScreen = null;
     document.querySelectorAll('.game-modal').forEach(m => m.classList.add('hidden'));
     document.getElementById('start-modal').classList.remove('hidden');
+    this.updateMenuUI();
     this.setHudVisible(false);
     this.draw();
   }

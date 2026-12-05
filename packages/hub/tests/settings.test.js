@@ -133,7 +133,7 @@ test("snake's own settings open the hub page, and Esc returns to snake's menu", 
   await pause(300);
   const back = await page.evaluate(() => ({ open: window.Shell.settings.open, screen: window.game.activeScreen }));
   await page.close();
-  assert.deepEqual(keys, ['system', 'theme', 'arrowBoost', 'rivalry']);
+  assert.deepEqual(keys, ['system', 'theme', 'arrowBoost']);
   assert.equal(opened, true);
   assert.deepEqual(back, { open: false, screen: 'settings-modal' });
   assert.deepEqual(errors, []);
