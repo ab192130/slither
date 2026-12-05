@@ -1,5 +1,5 @@
 /* SLITHER — the game's own styles: arena, HUD, menus, screens, reports,
-   touch controls, toast and feel tuner. Shell styles stay in /style.css. */
+   touch controls and feel tuner. Shell styles stay in /style.css. */
 
 :root {
   /* HUD foundation — mirrored by HUD_POWERUPS / BOOST_THRESHOLD in game.js */
