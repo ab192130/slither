@@ -401,7 +401,16 @@ const TAP_DIRS = {
   KeyD: [1, 0], ArrowRight: [1, 0]
 };
 
-const COMBO_RING_CIRCUMFERENCE = 2 * Math.PI * 18;
+
+// Fixed logical arena (cells). Landscape is long x short; portrait swaps them.
+// Every balance number assumes this size, so it does not follow the window.
+const ARENA_GRID = { long: 40, short: 24 };
+// Height (px) reserved above the arena for the HUD band: top margin + band +
+// gap. Mirrors #hud --hud-h / --hud-gap in style.css (desktop, then <=640px).
+const HUD_BAND = { full: 56, compact: 48 };
+// Cryo Flux only enters the pickup pool once the snake is this long
+// (~10% of the arena); it then stays available for the rest of the run.
+const CRYO_UNLOCK_LENGTH = 100;
 
 // Single source of truth for what each pickup does. Read by gameplay
 // (handleEatFood, spawnFood, getCurrentInterval), the HUD rings, the codex
@@ -481,8 +490,8 @@ class CyberSnakeGame {
     this.particles = new ParticleSystem();
 
     // High precision grid
-    this.gridWidth = 26;
-    this.gridHeight = 26;
+    this.gridWidth = ARENA_GRID.long;
+    this.gridHeight = ARENA_GRID.short;
     this.cellSize = 24;
     this.dpr = window.devicePixelRatio || 1;
 
@@ -530,6 +539,7 @@ class CyberSnakeGame {
     this.startTime = 0;
     this.elapsedGameTime = 0;
     this.frenzyRemainingTime = 60;
+    this.cryoUnlocked = false;
 
     // Multiplier
     this.combo = 1;
@@ -699,22 +709,47 @@ class CyberSnakeGame {
     const width = Math.max(240, Math.floor((container && container.clientWidth) || window.innerWidth || 800));
     const height = Math.max(240, Math.floor(((container && container.clientHeight) || window.innerHeight || 800) - padH));
 
-    // The arena fills every pixel beside the sidebar. Cell size stays anchored
-    // to the shorter side; column/row counts follow the actual aspect ratio.
-    const baseCell = Math.max(16, Math.min(width, height) / 26);
-    const cols = Math.max(12, Math.round(width / baseCell));
-    const rows = Math.max(12, Math.round(height / baseCell));
+    // The HUD owns a band above the arena and never covers play.
+    const band = width <= 640 ? HUD_BAND.compact : HUD_BAND.full;
+    const availH = Math.max(120, height - band);
+
+    // The world is a fixed grid: the window only changes how big a cell is
+    // drawn, never how many there are. Desktop is always landscape, however
+    // the window is dragged; only a touch device held upright gets the same
+    // grid turned on its side. Orientation is chosen between runs only, so
+    // a resize mid-run can never move a wall.
+    const inRun = this.state === 'PLAYING' || this.state === 'PAUSED';
+    let portrait = this.gridHeight > this.gridWidth;
+    if (!inRun || this.gridWidth !== ARENA_GRID.long && this.gridWidth !== ARENA_GRID.short) {
+      const touch = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      portrait = touch && availH > width;
+    }
+    const cols = portrait ? ARENA_GRID.short : ARENA_GRID.long;
+    const rows = portrait ? ARENA_GRID.long : ARENA_GRID.short;
     const gridChanged = cols !== this.gridWidth || rows !== this.gridHeight;
     this.gridWidth = cols;
     this.gridHeight = rows;
 
-    this.canvas.width = Math.round(width * this.dpr);
-    this.canvas.height = Math.round(height * this.dpr);
-    this.canvas.style.width = `${width}px`;
-    this.canvas.style.height = `${height}px`;
-
-    // Cover the whole frame; the shorter axis differs by <2%, invisible in play.
-    this.cellSize = Math.max(this.canvas.width / cols, this.canvas.height / rows);
+    // Whole device pixels per cell keep the grid crisp; the leftover space
+    // letterboxes evenly around the arena.
+    const cellPx = Math.max(4, Math.floor(Math.min(width * this.dpr / cols, availH * this.dpr / rows)));
+    this.cellSize = cellPx;
+    this.canvas.width = cellPx * cols;
+    this.canvas.height = cellPx * rows;
+    const cssW = this.canvas.width / this.dpr;
+    const cssH = this.canvas.height / this.dpr;
+    this.canvas.style.width = `${cssW}px`;
+    this.canvas.style.height = `${cssH}px`;
+    const left = Math.round((width - cssW) / 2);
+    const top = Math.round(band + (availH - cssH) / 2);
+    this.canvas.style.left = `${left}px`;
+    this.canvas.style.top = `${top}px`;
+    // The HUD band lines up with the arena it describes (style.css #hud).
+    if (container) {
+      container.style.setProperty('--arena-left', `${left}px`);
+      container.style.setProperty('--arena-top', `${top}px`);
+      container.style.setProperty('--arena-width', `${cssW}px`);
+    }
 
     if (gridChanged) {
       const clamp = (p) => {
@@ -737,7 +772,7 @@ class CyberSnakeGame {
       });
     }
 
-    document.documentElement.style.setProperty('--canvas-size', `${Math.min(width, height)}px`);
+    document.documentElement.style.setProperty('--canvas-size', `${Math.min(cssW, cssH)}px`);
   }
 
   applyTheme(themeKey) {
@@ -2229,6 +2264,7 @@ class CyberSnakeGame {
     this.elapsedGameTime = 0;
     this.startTime = performance.now();
     this.frenzyRemainingTime = 60;
+    this.cryoUnlocked = false;
 
     this.activePowerups = { speed: 0, freeze: 0, magnet: 0, ghost: 0 };
     this.hitStop = 0;
@@ -2322,7 +2358,10 @@ class CyberSnakeGame {
       const rand = Math.random();
       if (rand < 0.65) type = 'core';
       else if (rand < 0.78) type = 'solar';
-      else if (rand < 0.86) type = 'flux';
+      else if (rand < 0.86) {
+        if (this.snake.length >= CRYO_UNLOCK_LENGTH) this.cryoUnlocked = true;
+        type = this.cryoUnlocked ? 'flux' : 'core';
+      }
       else if (rand < 0.93) type = 'magnet';
       else type = 'ghost';
     }
@@ -3170,8 +3209,8 @@ class CyberSnakeGame {
     const ids = [
       'hud', 'hud-pill-left', 'hud-center-group', 'hud-pill-right',
       'hud-score', 'hud-high-score', 'hud-length', 'hud-record-stat',
-      'hud-combo-gauge', 'hud-combo-val', 'combo-ring-fill', 'boost-gauge',
-      'boost-bar-fill', 'frenzy-timer-wrap', 'frenzy-timer', 'frenzy-ring'
+      'hud-combo-val', 'boost-gauge', 'boost-bar-fill',
+      'frenzy-timer-wrap', 'frenzy-timer'
     ];
     this.hudEls = {};
     ids.forEach(id => { this.hudEls[id] = document.getElementById(id); });
@@ -3185,36 +3224,50 @@ class CyberSnakeGame {
       if (!root) return;
       const chip = document.createElement('div');
       chip.className = 'powerup-chip hidden';
+      chip.style.setProperty('--pw-color', meta.color);
       chip.innerHTML =
-        '<span class="pw-ring" aria-hidden="true"></span>' +
         '<span class="pw-icon" aria-hidden="true">' + meta.icon + '</span>' +
-        '<span class="pw-time">0s</span>';
+        '<svg class="pw-frame" viewBox="0 0 30 30" aria-hidden="true">' +
+        '<rect class="pw-track" x="0.75" y="0.75" width="28.5" height="28.5" rx="5.25"/>' +
+        '<rect class="pw-fill" x="0.75" y="0.75" width="28.5" height="28.5" rx="5.25" pathLength="100"/>' +
+        '</svg>';
       root.appendChild(chip);
-      this.hudPowerEls[key] = {
-        root: chip,
-        ring: chip.querySelector('.pw-ring'),
-        time: chip.querySelector('.pw-time'),
-        ratio: -1,
-        sec: -1
-      };
+      this.hudPowerEls[key] = { root: chip, ratio: -1, sec: -1, secs: 0, leaveTimer: 0 };
     });
+    // Effect boxes in pickup order; positions follow this list (kinetic HUD).
+    this.hudPowerOrder = [];
     this.hudCache = {};
   }
 
+  // A changed score brightens once and settles back — one flash, no pulse.
   popHudScore() {
     const el = this.hudEls && this.hudEls['hud-score'];
     if (!el || this.reducedMotion || !el.animate) return;
-    // Anticipation → pop → follow-through, instead of a symmetric bump.
     el.animate([
-      { transform: 'scale(1)', offset: 0 },
-      { transform: 'scale(0.97)', offset: 0.18 },
-      { transform: 'scale(1.16)', offset: 0.55 },
-      { transform: 'scale(1.03)', offset: 0.78 },
-      { transform: 'scale(1)', offset: 1 }
+      { color: '#ffffff', textShadow: '0 0 10px rgba(255, 255, 255, 0.55)' },
+      { color: '#f4f4f5', textShadow: '0 0 6px rgba(255, 255, 255, 0.25)', offset: 0.35 },
+      { color: '#d4d4d8', textShadow: '0 0 0 rgba(255, 255, 255, 0)' }
     ], {
-      duration: Math.round(200 * (this.hudCache.timeScale || 1)),
+      duration: Math.round(400 * (this.hudCache.timeScale || 1)),
       easing: 'ease-out'
     });
+  }
+
+  // Lays the effect boxes out in pickup order. The CSS transition on left
+  // slides the ones behind an ending box into its place.
+  layoutPowerups() {
+    const step = (window.innerWidth <= 640 ? 26 + 6 : 30 + 10);
+    this.hudPowerOrder.forEach((key, i) => {
+      const el = this.hudPowerEls[key];
+      if (el) el.root.style.left = `${i * step}px`;
+    });
+  }
+
+  // One-shot class animation; re-adding restarts it.
+  replayClass(el, cls) {
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
   }
 
   updateHUD() {
@@ -3249,78 +3302,109 @@ class CyberSnakeGame {
       E['hud-length'].textContent = this.snake.length;
     }
 
-    // Ephemeral resources: a numeral inside a draining ring, dimmed at rest.
+    // The multiplier stays beside the score; its timer is the ring on the head.
     if (c.combo !== this.combo) {
       c.combo = this.combo;
-      E['hud-combo-val'].textContent = `${this.combo}x`;
-      if (E['hud-combo-gauge']) {
-        E['hud-combo-gauge'].setAttribute('aria-label', `${this.combo}x ${t.combo}`);
-        E['hud-combo-gauge'].classList.toggle('is-idle', this.combo <= 1);
-      }
-    }
-    const comboStep = Math.round(Math.max(0, Math.min(1, this.comboTimer / this.comboDuration)) * 40);
-    if (c.comboStep !== comboStep && E['combo-ring-fill']) {
-      c.comboStep = comboStep;
-      E['combo-ring-fill'].style.strokeDashoffset =
-        (COMBO_RING_CIRCUMFERENCE * (1 - comboStep / 40)).toFixed(1);
+      const el = E['hud-combo-val'];
+      el.textContent = `×${this.combo}`;
+      el.classList.toggle('is-idle', this.combo <= 1);
+      el.setAttribute('aria-label', `${this.combo}x ${t.combo}`);
     }
 
+    // Turbo: the band's lower edge, shown only while it is not full.
     const boostStep = Math.round(Math.max(0, Math.min(1, this.boostEnergy / this.maxBoostEnergy)) * 100);
     if (c.boostStep !== boostStep && E['boost-bar-fill']) {
       c.boostStep = boostStep;
       E['boost-bar-fill'].style.transform = `scaleX(${boostStep / 100})`;
     }
-    const ready = this.boostEnergy > BOOST_THRESHOLD && !this.isBoosting;
-    const low = this.isBoosting && this.boost.lowness() > 0;
-    if ((c.ready !== ready || c.boosting !== this.isBoosting || c.boostLow !== low) && E['boost-gauge']) {
-      c.ready = ready;
+    const shown = this.isBoosting || boostStep < 100;
+    const low = this.boostEnergy <= BOOST_THRESHOLD || (this.isBoosting && this.boost.lowness() > 0);
+    if ((c.boostShown !== shown || c.boosting !== this.isBoosting || c.boostLow !== low) && E['boost-gauge']) {
+      c.boostShown = shown;
       c.boosting = this.isBoosting;
       c.boostLow = low;
+      E['boost-gauge'].classList.toggle('is-shown', shown);
       E['boost-gauge'].classList.toggle('is-low', low);
-      E['boost-gauge'].classList.toggle('is-ready', ready);
-      E['boost-gauge'].classList.toggle('is-active', this.isBoosting);
+      E['boost-gauge'].classList.toggle('is-active', this.isBoosting && !low);
+    }
+    // Crossing the activation threshold is the moment turbo stops answering:
+    // the bracket that marks it brightens once.
+    const below = this.boostEnergy <= BOOST_THRESHOLD;
+    if (below && c.boostBelow === false && !this.reducedMotion && E['boost-gauge']) {
+      const tick = E['boost-gauge'].querySelector('.boost-tick');
+      if (tick && tick.animate) {
+        tick.animate([
+          { borderColor: 'rgba(255, 255, 255, 0.45)', boxShadow: '0 0 0 rgba(248, 113, 113, 0)' },
+          { borderColor: '#f87171', boxShadow: '0 0 8px rgba(248, 113, 113, 0.8)', offset: 0.3 },
+          { borderColor: 'rgba(255, 255, 255, 0.45)', boxShadow: '0 0 0 rgba(248, 113, 113, 0)' }
+        ], { duration: Math.round(600 * (this.hudCache.timeScale || 1)), easing: 'ease-out' });
+      }
+    }
+    c.boostBelow = below;
+    if (c.boostLabel !== boostStep && E['boost-gauge']) {
+      c.boostLabel = boostStep;
       E['boost-gauge'].setAttribute('aria-label', `${t.boost} ${boostStep}%`);
     }
 
-    // Every active powerup, not just the first. Localized names live in the
-    // accessible label so the visible HUD stays free of sentences.
+    // Every active effect as a box, in pickup order. A new one joins the end,
+    // an ending one shrinks out and the rest slide over; taking one again
+    // refills it in place with a single pulse. The frame drains as time runs.
+    let reflow = false;
     Object.keys(HUD_POWERUPS).forEach(key => {
       const el = this.hudPowerEls[key];
       if (!el) return;
       const secs = this.activePowerups[key] || 0;
+      const at = this.hudPowerOrder.indexOf(key);
       if (secs <= 0) {
-        if (!el.root.classList.contains('hidden')) el.root.classList.add('hidden');
+        if (at >= 0) {
+          this.hudPowerOrder.splice(at, 1);
+          reflow = true;
+          el.root.classList.remove('is-entering', 'is-refreshed', 'is-warn');
+          el.root.classList.add('is-leaving');
+          clearTimeout(el.leaveTimer);
+          el.leaveTimer = setTimeout(() => {
+            el.root.classList.add('hidden');
+            el.root.classList.remove('is-leaving');
+          }, this.reducedMotion ? 0 : 240);
+        }
         el.ratio = -1;
         el.sec = -1;
+        el.secs = 0;
         return;
       }
-      el.root.classList.remove('hidden');
       const meta = HUD_POWERUPS[key];
-      const name = t[meta.labelKey] || key;
-      const rStep = Math.round(Math.max(0, Math.min(1, secs / meta.full)) * 50);
+      if (at < 0) {
+        clearTimeout(el.leaveTimer);
+        this.hudPowerOrder.push(key);
+        reflow = true;
+        el.root.classList.remove('hidden', 'is-leaving', 'is-warn');
+        this.layoutPowerups();
+        if (!this.reducedMotion) this.replayClass(el.root, 'is-entering');
+      } else if (secs > el.secs + 0.05 && !this.reducedMotion) {
+        this.replayClass(el.root, 'is-refreshed');
+        el.root.classList.remove('is-warn');
+      }
+      if (secs <= 2 && el.secs > 2 && !this.reducedMotion) el.root.classList.add('is-warn');
+      el.secs = secs;
+      const rStep = Math.round(Math.max(0, Math.min(1, secs / meta.full)) * 100);
       if (el.ratio !== rStep) {
         el.ratio = rStep;
-        el.ring.style.setProperty('--p', `${(rStep / 50) * 100}%`);
+        el.root.style.setProperty('--p', rStep);
       }
       const sec = Math.ceil(secs);
       if (el.sec !== sec) {
         el.sec = sec;
-        el.time.textContent = `${sec}s`;
-        el.root.title = `${name} ${sec}s`;
+        const name = t[meta.labelKey] || key;
         el.root.setAttribute('aria-label', `${name}: ${sec}s`);
       }
     });
+    if (reflow) this.layoutPowerups();
 
     if (this.mode === 'frenzy') {
       const f = Math.ceil(this.frenzyRemainingTime);
       if (c.frenzy !== f && E['frenzy-timer']) {
         c.frenzy = f;
         E['frenzy-timer'].textContent = f;
-      }
-      const fStep = Math.round(Math.max(0, Math.min(1, this.frenzyRemainingTime / 60)) * 50);
-      if (c.frenzyStep !== fStep && E['frenzy-ring']) {
-        c.frenzyStep = fStep;
-        E['frenzy-ring'].style.setProperty('--p', `${(fStep / 50) * 100}%`);
       }
     }
   }
@@ -3985,6 +4069,9 @@ class CyberSnakeGame {
     if (arenaBox && typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(refit);
       this.resizeObserver.observe(arenaBox);
+      // The touch pad can appear after the first fit; the arena makes room then.
+      const pad = document.getElementById('mobile-controls');
+      if (pad) this.resizeObserver.observe(pad);
     }
 
     // First tap of a possible same-direction double-tap. Only a fresh keydown
