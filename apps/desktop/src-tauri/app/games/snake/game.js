@@ -14,11 +14,6 @@ const I18N = {
     combo: "ÇARPAN",
     length: "ÖLÇÜ",
     boost: "TURBO",
-    classic: "Klassik",
-    portal: "Keçid",
-    hazards: "Monolitlər",
-    frenzy: "Taym-Atak (60s)",
-    mode: "Rejim",
     theme: "Palitra",
     difficulty: "Dinamika",
     diffEasy: "Mülayim",
@@ -48,15 +43,11 @@ const I18N = {
     foodEaten: "Toplanan Mote",
     maxCombo: "Maksimal Çarpan",
     survivalTime: "Müddət",
-    howToPlay: "[WASD] və ya [Oxlar] hərəkət. [Space] və ya istiqaməti iki dəfə basıb tutaraq Turbo. [P] Fasilə.",
-    touchTip: "Sürüşdürün və ya toxunma düymələrindən istifadə edin.",
     powerupSpeed: "SÜRƏT DALĞASI",
     powerupFreeze: "KRYO DONMA",
     powerupMagnet: "KVANT MAQNİTİ",
     powerupGhost: "SPEKTRAL KEÇİD",
     close: "Bağla",
-    menuStart: "BAŞLA",
-    menuGames: "ANA SƏHİFƏ",
     smPlay: "Oyna",
     smCodex: "Kvant kodeksi",
     smSettings: "Tənzimləmələr",
@@ -77,9 +68,6 @@ const I18N = {
     smRivCalm: "Sakit",
     smRivStandard: "Standart",
     smRivFierce: "Sərt",
-    systemOnline: "SİSTEM AKTİVDİR",
-    pressToCommence: "BAŞLAMAQ ÜÇÜN [SPACE] BASIN",
-    fullscreen: "TAM EKRAN",
     pauseResume: "DAVAM ET",
     pauseCodex: "KVANT KODEKSİ",
     pauseSettings: "TƏNZİMLƏMƏLƏR",
@@ -171,11 +159,6 @@ const I18N = {
     combo: "MULTIPLIER",
     length: "LENGTH",
     boost: "TURBO",
-    classic: "Classic",
-    portal: "Portal",
-    hazards: "Monoliths",
-    frenzy: "Time Attack (60s)",
-    mode: "Mode",
     theme: "Palette",
     difficulty: "Pacing",
     diffEasy: "Calm",
@@ -205,15 +188,11 @@ const I18N = {
     foodEaten: "Motes Absorbed",
     maxCombo: "Peak Multiplier",
     survivalTime: "Duration",
-    howToPlay: "[WASD / Arrows] to steer. [Space] or double-tap a direction and hold for Turbo. [P] Pause.",
-    touchTip: "Swipe or use subtle touch controls.",
     powerupSpeed: "VELOCITY SURGE",
     powerupFreeze: "CRYO FLUX",
     powerupMagnet: "QUANTUM MAGNET",
     powerupGhost: "SPECTRAL PHASE",
     close: "Dismiss",
-    menuStart: "START EXPEDITION",
-    menuGames: "HOME",
     smPlay: "Play",
     smCodex: "Quantum codex",
     smSettings: "Settings",
@@ -234,9 +213,6 @@ const I18N = {
     smRivCalm: "Calm",
     smRivStandard: "Standard",
     smRivFierce: "Fierce",
-    systemOnline: "SYSTEM ONLINE",
-    pressToCommence: "PRESS [SPACE] TO COMMENCE",
-    fullscreen: "FULLSCREEN",
     pauseResume: "RESUME SESSION",
     pauseCodex: "QUANTUM CODEX",
     pauseSettings: "PREFERENCES",
@@ -1339,14 +1315,6 @@ class CyberSnakeGame {
       if (t[key]) el.textContent = t[key];
     });
 
-    document.querySelectorAll('#start-modal .lang-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.lang === this.lang);
-    });
-
-    document.querySelectorAll('.theme-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.theme === this.themeKey);
-    });
-
     document.getElementById('hud-high-score').textContent = this.formatNumber(this.highScore);
     this.updateMenuUI();
     this.updatePauseMenuUI();
@@ -1400,11 +1368,6 @@ class CyberSnakeGame {
       this.mode = mode;
     }
     this.updateMenuUI();
-  }
-
-  cycleMode(delta) {
-    const idx = this.modesList.indexOf(this.mode);
-    this.selectMode(this.modesList[(idx + delta + this.modesList.length) % this.modesList.length]);
   }
 
   cycleDifficulty(delta) {
@@ -4386,7 +4349,6 @@ class CyberSnakeGame {
 
     safeBind('btn-start-game', 'click', () => this.startGame());
     safeBind('btn-fullscreen', 'click', () => this.toggleFullscreen());
-    safeBind('btn-press-launch', 'click', () => this.startGame());
 
     // Session Report menu
     document.querySelectorAll('#gameover-menu-list .command-menu-item').forEach((item, idx) => {
@@ -4507,46 +4469,6 @@ class CyberSnakeGame {
       }, { signal: this.listeners.signal });
     });
 
-    const modeArrowL = document.getElementById('mode-arrow-left');
-    const modeArrowR = document.getElementById('mode-arrow-right');
-    if (modeArrowL) modeArrowL.addEventListener('click', (e) => { e.stopPropagation(); this.cycleMode(-1); }, { signal: this.listeners.signal });
-    if (modeArrowR) modeArrowR.addEventListener('click', (e) => { e.stopPropagation(); this.cycleMode(1); }, { signal: this.listeners.signal });
-
-    const diffArrowL = document.getElementById('diff-arrow-left');
-    const diffArrowR = document.getElementById('diff-arrow-right');
-    if (diffArrowL) diffArrowL.addEventListener('click', (e) => { e.stopPropagation(); this.cycleDifficulty(-1); }, { signal: this.listeners.signal });
-    if (diffArrowR) diffArrowR.addEventListener('click', (e) => { e.stopPropagation(); this.cycleDifficulty(1); }, { signal: this.listeners.signal });
-
-    const pressLaunch = document.getElementById('btn-press-launch');
-    if (pressLaunch) pressLaunch.addEventListener('click', () => this.startGame(), { signal: this.listeners.signal });
-
-    // Theme selector
-    document.querySelectorAll('.theme-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        window.soundEngine.playTactileClick();
-        this.applyTheme(btn.dataset.theme);
-        this.updateLanguageUI();
-        this.draw();
-      }, { signal: this.listeners.signal });
-    });
-
-    // Language pills
-    document.querySelectorAll('#start-modal .lang-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        window.soundEngine.playTactileClick();
-        this.setLanguage(btn.dataset.lang);
-      }, { signal: this.listeners.signal });
-    });
-
-    // Pacing / Difficulty buttons
-    document.querySelectorAll('.diff-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        window.soundEngine.playTactileClick();
-        document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        this.difficulty = btn.dataset.diff;
-      }, { signal: this.listeners.signal });
-    });
   }
 
   // Only one console screen is visible at a time
