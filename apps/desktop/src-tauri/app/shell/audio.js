@@ -848,7 +848,7 @@ class SoundEngine {
   }
 
   // Near-miss is a RELIEF cue, not a reward: downward, soft-attack, noise-led.
-  // No rising chime — that would read as "pickup / achievement" to the player.
+  // No rising chime — that would read as "pickup / reward" to the player.
   playNearMiss(severity = 1) {
     if (!this.sfxEnabled) return;
     this.ensureContext();
@@ -947,8 +947,8 @@ class SoundEngine {
     src.stop(now + 0.1);
   }
 
-  // Subtle achievement ping
-  playAchievement() {
+  // Subtle chime when an agent session closes
+  playSessionComplete() {
     if (!this.sfxEnabled) return;
     this.ensureContext();
     if (!this.ctx) return;

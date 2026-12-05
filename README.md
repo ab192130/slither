@@ -19,7 +19,7 @@ Minimalist Slither Experience. Təmizlənmiş (deslopped), studiya səviyyəli k
    - Oyuna başladıqda menyu sola doğru zərif sürüşərək dissolves olur, sub-bass riser səsi çaxır və oyunçu mərkəzdə işıq dalğası ilə doğulur.
 4. **Vahid Konsol Ekran Sistemi**:
    - Kvant Kodeksi artıq **Entity Archive** kimi iki panelli kataloqdur: solda siyahı, sağda seçilmiş zərrənin böyük canlı animasiyası və detalları.
-   - Nailiyyətlər **Milestone Log** adlı plitka şəbəkəsinə, Tənzimləmələr isə sekme bazlı **Preferences** ekranına çevrildi.
+   - Tənzimləmələr sekme bazlı **Preferences** ekranına çevrildi.
    - Oyun bitmə ekranı **Session Report** oldu: animasiyalı xal sayımı, dərəcə (rank) və konsol tipli əmrlər.
    - Bir vaxt yalnız bir ekran görünür. `Esc` həmişə bir səviyyə geri qayıdır (kodeks → fasilə → oyun).
 5. **Tam Ekran**:
@@ -57,7 +57,7 @@ Palitra, ox ilə turbo və agent rəqabəti. İlk sətir, **Sistem ayarları**, 
 
 Hər təmasın çəkisi var — kamera, vaxt, səs və cihaz birlikdə reaksiya verir:
 
-- **Telegraphing**: divara, monolitə və ya öz gövdənə dəymədən 1–3 addım əvvəl hədəf çərçivəsi yanır; divarda isə **bütün kənar yox, ilanın yaxın olduğu hissə** (başın proyeksiyası ətrafında ~4 xanalıq radial parıltı + qısa isti seqment) işıqlanır. İntensivlik sub-xana dəqiqliyi ilə hamar artır. Dönüb təhlükədən qaçdıqda indikator bir kadrda silinmir — ~400 ms-də sönür, sönük boz rəngə keçir, arxasında kesikli bir "bağ" qalır və boz reticle-ın özü dönüşün işə yaradığını bildirir — **yazı yoxdur**. Near-miss səsi qəsdən pickup/achievement tonlarının əksidir: qalxan chime yox, **enən filtrli noise + yumşaq exhale** — "nəfəs alma", "mükafat" deyil. Həm səsin gücü, həm də haptikanın müddəti/gücü **təhlükənin nə qədər yaxın olduğuna görə** dəyişir: uzaqdan qaçış demək olar ki, eşidilməz və hiss olunmaz, son xanadan qaçış isə tam gücdə — beləcə uzun sessiyada yormur.
+- **Telegraphing**: divara, monolitə və ya öz gövdənə dəymədən 1–3 addım əvvəl hədəf çərçivəsi yanır; divarda isə **bütün kənar yox, ilanın yaxın olduğu hissə** (başın proyeksiyası ətrafında ~4 xanalıq radial parıltı + qısa isti seqment) işıqlanır. İntensivlik sub-xana dəqiqliyi ilə hamar artır. Dönüb təhlükədən qaçdıqda indikator bir kadrda silinmir — ~400 ms-də sönür, sönük boz rəngə keçir, arxasında kesikli bir "bağ" qalır və boz reticle-ın özü dönüşün işə yaradığını bildirir — **yazı yoxdur**. Near-miss səsi qəsdən pickup tonlarının əksidir: qalxan chime yox, **enən filtrli noise + yumşaq exhale** — "nəfəs alma", "mükafat" deyil. Həm səsin gücü, həm də haptikanın müddəti/gücü **təhlükənin nə qədər yaxın olduğuna görə** dəyişir: uzaqdan qaçış demək olar ki, eşidilməz və hiss olunmaz, son xanadan qaçış isə tam gücdə — beləcə uzun sessiyada yormur.
 - **İstiqamətli kamera zərbəsi**: zərbə haradan gəldisə, kamera o tərəfə itələnir (divara dəyəndə əks istiqamətə).
 - **Hit-stop və yavaşlama**: ölümdə sandbox ~90 ms demək olar ki, donar; nadir zərrələrdə qısa time-dilation olur.
 - **Zoom punch + flash + vignette**: güclü təmasda kadr bir az "çəkilir", ekran işıqlanır, kənarlar rənglənir (ölüm səbəbinə görə qırmızı/mavi).
@@ -104,7 +104,6 @@ Texniki: trayma **kadr başına yox, saniyə başına** azalır (60/120/144 Hz e
 | Hadisə | SAKİT |
 |---|---|
 | Yemək və gücləndirici | tipin öz yazılmış səsi, təxminən 4.5 dB alçaq |
-| Achievement | iki qısa ton |
 | Təhlükə və near-miss | səssiz, arenadakı reticle kifayətdir |
 | Agent sessiyasının başlaması / bitməsi | səssiz (çağırılmamış səs yoxdur) |
 | Rəqib agentin zərrə yeməsi | küt, aşağı tək ton (260 ms-lə limitli, yalnız oyunda) |
