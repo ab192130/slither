@@ -2028,17 +2028,15 @@ body.settings-open #mobile-controls { display: none !important; }
 /* Tiles stay opaque: the scene must never show through a card. Unselected
    tiles step back by colour (darker panel, muted name and art), the way
    console dashboards dim, not by element opacity. */
-.sm-mode .sm-mode-name { color: var(--sm-t2); transition: color 150ms ease; }
+.sm-mode .sm-mode-name { color: var(--sm-t1); }
 .sm-mode:hover { background: #18181a; }
-.sm-mode:hover .sm-mode-name { color: var(--sm-t1); }
 .sm-mode.is-sel { background: var(--sm-panel); box-shadow: var(--sm-ring); }
-.sm-mode.is-sel .sm-mode-name { color: var(--sm-t1); }
 .sm-mode:hover .sm-mode-art { opacity: 0.6; }
 .sm-mode.is-sel .sm-mode-art { opacity: 1; }
 .sm-mode--hero { grid-row: 1 / span 3; padding: 24px; justify-content: flex-end; }
-.sm-mode-name { position: relative; font-size: 17px; font-weight: 600; }
+.sm-mode-name { position: relative; flex: none; font-size: 17px; font-weight: 600; }
 .sm-mode--hero .sm-mode-name { font-size: 30px; letter-spacing: -0.025em; line-height: 1; }
-.sm-mode-foot { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.sm-mode-foot { position: relative; flex: none; display: flex; flex-direction: column; gap: 6px; }
 .sm-mode-rule { font-size: 13px; line-height: 1.45; color: var(--sm-t2); }
 .sm-mode:not(.sm-mode--hero) .sm-mode-rule { font-size: 12px; }
 .sm-stats { display: flex; gap: 24px; font-size: 12px; color: var(--sm-t3); }
@@ -2047,18 +2045,19 @@ body.settings-open #mobile-controls { display: none !important; }
 .sm-mode--hero .sm-stat b { display: block; margin: 2px 0 0; font-size: 15px; }
 
 /* Each tile's art is a real frame of that mode, drawn by the game's own
-   renderer (tools/capture-mode-art.js). Media on top, text below on the
-   solid tile (Steam / Xbox card pattern): the frame fades out before the
-   text starts, so nothing ever sits on top of the art. */
+   renderer (tools/capture-mode-art.js). Media block on top, text block
+   below (Steam / Xbox card): the art is its own flex row that takes the
+   space the text leaves, so the two never overlap at any tile size. */
 .sm-mode-art {
-  position: absolute; left: 0; right: 0; top: 0; height: 52%;
+  position: relative; flex: 1 1 0; min-height: 0;
+  margin: -16px -18px 6px;
   background-size: cover; background-position: center; background-repeat: no-repeat;
-  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
-  opacity: 0.4; pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 70%, transparent 100%);
+  opacity: 0.45; pointer-events: none;
   transition: opacity 150ms ease;
 }
-.sm-mode--hero .sm-mode-art { height: 62%; }
+.sm-mode--hero .sm-mode-art { margin: -24px -24px 12px; }
 .sm-art-classic { background-image: url("modes/classic.webp"); }
 .sm-art-portal { background-image: url("modes/portal.webp"); background-position: left center; }
 .sm-art-hazards { background-image: url("modes/hazards.webp"); }
@@ -2100,7 +2099,7 @@ body.settings-open #mobile-controls { display: none !important; }
   .sm-tabs { gap: 20px; }
   .sm-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
   .sm-mode--hero { grid-row: auto; padding: 16px 18px; }
-  .sm-mode--hero .sm-mode-art { height: 52%; }
+  .sm-mode--hero .sm-mode-art { margin: -16px -18px 6px; }
   .sm-mode--hero .sm-mode-name { font-size: 17px; letter-spacing: normal; }
   .sm-mode--hero .sm-stats { margin-top: 0; padding-top: 0; border-top: 0; }
   .sm-mode--hero .sm-stat b { display: inline; margin: 0 0 0 6px; font-size: inherit; }
